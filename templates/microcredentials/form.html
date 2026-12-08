@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow"><a href="{% url 'microcredentials:list' %}">My microcredentials</a></p>
+    <h1>{{ page_title }}</h1>
+  </div>
+</div>
+
+<form method="post" enctype="multipart/form-data" novalidate class="form-card">
+  {% csrf_token %}
+  <div class="card">
+    <h3>Credential details</h3>
+    {% include "includes/form_errors.html" %}
+    {% include "includes/field.html" with field=form.title %}
+    <div class="form-row">
+      {% include "includes/field.html" with field=form.issuer %}
+      {% include "includes/field.html" with field=form.credential_number %}
+    </div>
+    <div class="form-row">
+      {% include "includes/field.html" with field=form.completion_date %}
+      {% include "includes/field.html" with field=form.expiry_date %}
+    </div>
+    <div class="form-row">
+      {% include "includes/field.html" with field=form.learning_hours %}
+      {% include "includes/field.html" with field=form.verification_url %}
+    </div>
+    {% include "includes/field.html" with field=form.evidence %}
+    {% include "includes/field.html" with field=form.description %}
+  </div>
+
+  <div class="card" style="margin-top: 18px;">
+    <h3>Learning outcomes</h3>
+    <p class="muted small">List the learning outcomes stated by the issuer, one per box. At least one is required; evaluators compare these with course learning outcomes.</p>
+    {{ formset.management_form }}
+    {% for error in formset.non_form_errors %}<div class="alert alert-error">{{ error }}</div>{% endfor %}
+    <div id="outcome-forms">
+      {% for outcome_form in formset %}
+        <div class="outcome-row">
+          {% for hidden in outcome_form.hidden_fields %}{{ hidden }}{% endfor %}
+          {% include "includes/field.html" with field=outcome_form.description %}
+          {% if outcome_form.instance.pk %}{% include "includes/field.html" with field=outcome_form.DELETE %}{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+    <template id="outcome-template">
+      <div class="outcome-row">
+        {% for hidden in formset.empty_form.hidden_fields %}{{ hidden }}{% endfor %}
+        {% include "includes/field.html" with field=formset.empty_form.description %}
+      </div>
+    </template>
+    <button type="button" class="btn btn-secondary" id="add-outcome">Add another outcome</button>
+  </div>
+
+  <div class="actions" style="margin-top: 18px;">
+    <button type="submit" class="btn btn-primary">Save microcredential</button>
+    <a href="{% if credential %}{{ credential.get_absolute_url }}{% else %}{% url 'microcredentials:list' %}{% endif %}" class="btn btn-secondary">Cancel</a>
+  </div>
+</form>
+
+<script>
+  (function () {
+    const container = document.getElementById("outcome-forms");
+    const template = document.getElementById("outcome-template");
+    const total = document.getElementById("id_{{ formset.prefix }}-TOTAL_FORMS");
+    const max = parseInt(document.getElementById("id_{{ formset.prefix }}-MAX_NUM_FORMS").value, 10);
+    document.getElementById("add-outcome").addEventListener("click", function () {
+      const index = parseInt(total.value, 10);
+      if (index >= max) { this.disabled = true; return; }
+      container.insertAdjacentHTML("beforeend", template.innerHTML.replace(/__prefix__/g, index));
+      total.value = index + 1;
+    });
+  })();
+</script>
+{% endblock %}

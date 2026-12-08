@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Delete microcredential{% endblock %}
+{% block content %}
+<div class="card form-card">
+  <p class="eyebrow">Confirm delete</p>
+  <h1>Delete “{{ credential.title }}”?</h1>
+  <p class="muted">The credential, its learning outcomes and its evidence file will be removed. This cannot be undone.</p>
+  <form method="post">
+    {% csrf_token %}
+    <div class="actions">
+      <button type="submit" class="btn btn-danger">Delete</button>
+      <a href="{{ credential.get_absolute_url }}" class="btn btn-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

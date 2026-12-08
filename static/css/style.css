@@ -180,6 +180,11 @@ h3 { font-size: 1.05rem; }
 .table.compact td { padding: 8px 0; }
 .table td.right { text-align: right; }
 
+/* Microcredentials */
+.outcome-list { margin: 0; padding-left: 20px; }
+.outcome-list li { margin-bottom: 8px; }
+.outcome-row { border-bottom: 1px dashed var(--border); padding-top: 8px; margin-bottom: 8px; }
+
 /* Pagination */
 .pagination { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 18px 0; }
 
