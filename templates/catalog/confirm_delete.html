@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Confirm delete{% endblock %}
+{% block content %}
+<div class="card form-card">
+  <p class="eyebrow">Confirm delete</p>
+  <h1>Delete “{{ object }}”?</h1>
+  <p class="muted">This cannot be undone. Records that are already used by other records cannot be deleted; mark them inactive instead.</p>
+  <form method="post">
+    {% csrf_token %}
+    <div class="actions">
+      <button type="submit" class="btn btn-danger">Delete</button>
+      <a href="javascript:history.back()" class="btn btn-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

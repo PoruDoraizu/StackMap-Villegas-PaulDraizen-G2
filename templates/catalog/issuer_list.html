@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Credential issuers{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Academic catalog</p>
+    <h1>Credential issuers</h1>
+  </div>
+  <a href="{% url 'catalog:issuer_create' %}" class="btn btn-primary">Add issuer</a>
+</div>
+
+<form method="get" class="filters card">
+  <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Search issuer name" aria-label="Search issuers">
+  <select name="type" aria-label="Filter by type">
+    <option value="">All types</option>
+    {% for value, label in issuer_types %}
+      <option value="{{ value }}" {% if value == selected_type %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="btn btn-secondary">Filter</button>
+  {% if request.GET.q or selected_type %}<a href="{% url 'catalog:issuer_list' %}" class="btn btn-ghost">Clear</a>{% endif %}
+</form>
+
+<div class="card table-card">
+  <table class="table">
+    <thead><tr><th>Name</th><th>Type</th><th>Website</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      {% for issuer in object_list %}
+        <tr>
+          <td><strong>{{ issuer.name }}</strong></td>
+          <td>{{ issuer.get_issuer_type_display }}</td>
+          <td>{% if issuer.website %}<a href="{{ issuer.website }}" target="_blank" rel="noopener">{{ issuer.website|truncatechars:40 }}</a>{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td>{% if issuer.is_active %}<span class="tag tag-ok">Active</span>{% else %}<span class="tag">Inactive</span>{% endif %}</td>
+          <td class="actions-cell">
+            <a href="{% url 'catalog:issuer_update' issuer.pk %}">Edit</a>
+            <a href="{% url 'catalog:issuer_delete' issuer.pk %}" class="link-danger">Delete</a>
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="empty">No credential issuers found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "includes/pagination.html" %}
+{% endblock %}

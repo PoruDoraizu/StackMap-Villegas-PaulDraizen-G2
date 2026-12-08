@@ -6,6 +6,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.views.decorators.cache import never_cache
 
+from catalog.models import Course, CredentialIssuer, Program
+
 from .decorators import role_required
 from .forms import LoginForm, ProfileForm, RegistrationForm, RoleForm
 from .models import User
@@ -83,6 +85,9 @@ def admin_dashboard(request):
         "evaluator_count": counts.get(User.Role.EVALUATOR, 0),
         "admin_count": counts.get(User.Role.ADMIN, 0),
         "recent_users": User.objects.order_by("-date_joined")[:5],
+        "program_count": Program.objects.count(),
+        "course_count": Course.objects.count(),
+        "issuer_count": CredentialIssuer.objects.count(),
     }
     return render(request, "dashboards/admin.html", context)
 

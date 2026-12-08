@@ -22,8 +22,8 @@
           <span class="soon" title="Coming in a later phase">Outcome Mappings</span>
         {% elif user.is_stackmap_admin %}
           <a href="{% url 'accounts:user_list' %}" class="{% if 'users' in request.path %}active{% endif %}">Users</a>
-          <span class="soon" title="Coming in a later phase">Programs &amp; Courses</span>
-          <span class="soon" title="Coming in a later phase">Issuers</span>
+          <a href="{% url 'catalog:course_list' %}" class="{% if '/catalog/programs' in request.path or '/catalog/courses' in request.path or '/catalog/outcomes' in request.path %}active{% endif %}">Programs &amp; Courses</a>
+          <a href="{% url 'catalog:issuer_list' %}" class="{% if '/catalog/issuers' in request.path %}active{% endif %}">Issuers</a>
         {% endif %}
       </nav>
       <div class="usermenu">
