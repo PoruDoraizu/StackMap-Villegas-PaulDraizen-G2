@@ -1,0 +1,83 @@
+from pathlib import Path
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
+from django.db import models
+from django.urls import reverse
+from django.utils import timezone
+
+from catalog.models import CredentialIssuer
+
+EVIDENCE_EXTENSIONS = ["pdf", "jpg", "jpeg", "png"]
+
+
+def evidence_upload_path(instance, filename):
+    return f"evidence/user_{instance.student_id}/{filename}"
+
+
+class Microcredential(models.Model):
+    """An external microcredential earned by a student."""
+
+    student = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="microcredentials"
+    )
+    issuer = models.ForeignKey(CredentialIssuer, on_delete=models.PROTECT, related_name="microcredentials")
+    title = models.CharField(max_length=200)
+    credential_number = models.CharField(
+        "credential ID", max_length=100, blank=True, help_text="The ID printed on the certificate, if any."
+    )
+    completion_date = models.DateField()
+    expiry_date = models.DateField(null=True, blank=True, help_text="Leave blank if it does not expire.")
+    learning_hours = models.PositiveIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(2000)]
+    )
+    verification_url = models.URLField(blank=True, help_text="Public link where the credential can be verified.")
+    evidence = models.FileField(
+        upload_to=evidence_upload_path,
+        validators=[FileExtensionValidator(EVIDENCE_EXTENSIONS)],
+        help_text="Certificate or badge as PDF, JPG or PNG, up to 5 MB.",
+    )
+    description = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-completion_date", "title"]
+
+    def __str__(self):
+        return f"{self.title} ({self.issuer})"
+
+    def get_absolute_url(self):
+        return reverse("microcredentials:detail", args=[self.pk])
+
+    def clean(self):
+        errors = {}
+        today = timezone.localdate()
+        if self.completion_date and self.completion_date > today:
+            errors["completion_date"] = "The completion date cannot be in the future."
+        if self.completion_date and self.expiry_date and self.expiry_date < self.completion_date:
+            errors["expiry_date"] = "The expiry date cannot be before the completion date."
+        if errors:
+            raise ValidationError(errors)
+
+    @property
+    def evidence_filename(self):
+        return Path(self.evidence.name).name if self.evidence else ""
+
+    @property
+    def is_expired(self):
+        return bool(self.expiry_date and self.expiry_date < timezone.localdate())
+
+
+class CredentialOutcome(models.Model):
+    """A learning outcome stated by the microcredential's issuer."""
+
+    microcredential = models.ForeignKey(Microcredential, on_delete=models.CASCADE, related_name="outcomes")
+    description = models.TextField("learning outcome")
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return self.description[:80]
