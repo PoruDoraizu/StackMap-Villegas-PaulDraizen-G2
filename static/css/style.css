@@ -142,6 +142,8 @@ h3 { font-size: 1.05rem; }
 .field-error { color: var(--danger); font-size: .85rem; margin: 4px 0 0; }
 
 /* Dashboard */
+a.stat { color: var(--text); text-decoration: none; }
+a.stat:hover { border-color: var(--primary); }
 .stat { display: flex; flex-direction: column; gap: 6px; }
 .stat-label { color: var(--muted); font-size: .85rem; }
 .stat-value { font-size: 1.9rem; font-weight: 700; }

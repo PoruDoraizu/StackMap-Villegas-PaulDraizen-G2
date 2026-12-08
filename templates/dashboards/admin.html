@@ -20,7 +20,30 @@
   <div class="stat card"><span class="stat-label">Administrators</span><span class="stat-value">{{ admin_count }}</span></div>
 </section>
 
+<section class="grid grid-4">
+  <a class="stat card" href="{% url 'equivalency:list' %}"><span class="stat-label">Equivalency requests</span><span class="stat-value">{{ request_total }}</span></a>
+  <a class="stat card" href="{% url 'equivalency:list' %}?status=open"><span class="stat-label">Open (submitted / in review)</span><span class="stat-value">{{ request_counts.submitted|add:request_counts.under_review }}</span></a>
+  <a class="stat card" href="{% url 'equivalency:list' %}?status=APPROVED"><span class="stat-label">Approved</span><span class="stat-value">{{ request_counts.approved }}</span></a>
+  <a class="stat card" href="{% url 'equivalency:list' %}?status=DENIED"><span class="stat-label">Denied</span><span class="stat-value">{{ request_counts.denied }}</span></a>
+</section>
+
 <section class="grid grid-2">
+  <div class="card">
+    <div class="section-head">
+      <h3>Recent request activity</h3>
+      <a href="{% url 'equivalency:list' %}">All requests</a>
+    </div>
+    <ul class="timeline">
+      {% for activity in recent_activity %}
+        <li>
+          <a href="{{ activity.request.get_absolute_url }}">{{ activity.request.reference }}</a> · {{ activity.get_action_display }}
+          <div class="muted small">{{ activity.created_at|date:"M j, g:i A" }} · {{ activity.actor.get_full_name|default:activity.actor.username|default:"System" }}</div>
+        </li>
+      {% empty %}
+        <li class="muted">No activity yet.</li>
+      {% endfor %}
+    </ul>
+  </div>
   <div class="card">
     <h3>Recent registrations</h3>
     <table class="table compact">
@@ -44,6 +67,7 @@
       <li><a href="{% url 'catalog:program_list' %}">Degree programs</a> <small class="muted">{{ program_count }}</small></li>
       <li><a href="{% url 'catalog:course_list' %}">Courses and learning outcomes</a> <small class="muted">{{ course_count }} courses</small></li>
       <li><a href="{% url 'catalog:issuer_list' %}">Credential issuers</a> <small class="muted">{{ issuer_count }}</small></li>
+      <li><a href="{% url 'equivalency:list' %}">Equivalency requests</a> <small class="muted">search and filter by status, program or course</small></li>
       <li><span class="soon">Reports</span> <small class="muted">coming in a later phase</small></li>
     </ul>
   </div>

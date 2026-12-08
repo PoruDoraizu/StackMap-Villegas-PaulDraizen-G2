@@ -7,6 +7,7 @@ from django.urls import reverse_lazy
 from django.views.decorators.cache import never_cache
 
 from catalog.models import Course, CredentialIssuer, Program
+from equivalency.models import EquivalencyRequest, OutcomeMapping, RequestActivity
 
 from .decorators import role_required
 from .forms import LoginForm, ProfileForm, RegistrationForm, RoleForm
@@ -65,15 +66,38 @@ def dashboard(request):
 
 @never_cache
 @role_required(User.Role.STUDENT)
+def status_counts(queryset):
+    counts = dict(queryset.values_list("status").annotate(n=Count("id")))
+    return {status.lower(): counts.get(status, 0) for status in EquivalencyRequest.Status.values}
+
+
 def student_dashboard(request):
-    context = {"credential_count": request.user.microcredentials.count()}
+    my_requests = request.user.equivalency_requests.select_related("course", "microcredential")
+    context = {
+        "credential_count": request.user.microcredentials.count(),
+        "request_count": my_requests.count(),
+        "counts": status_counts(my_requests),
+        "recent_requests": my_requests[:5],
+    }
     return render(request, "dashboards/student.html", context)
 
 
 @never_cache
 @role_required(User.Role.EVALUATOR)
 def evaluator_dashboard(request):
-    return render(request, "dashboards/evaluator.html")
+    Status = EquivalencyRequest.Status
+    requests = EquivalencyRequest.objects.select_related("student", "course", "microcredential")
+    context = {
+        "pending_count": requests.filter(status=Status.SUBMITTED).count(),
+        "my_review_count": requests.filter(status=Status.UNDER_REVIEW, evaluator=request.user).count(),
+        "my_mapping_count": OutcomeMapping.objects.filter(mapped_by=request.user).count(),
+        "my_decision_count": requests.filter(
+            evaluator=request.user, status__in=EquivalencyRequest.DECIDED_STATUSES
+        ).count(),
+        "waiting": requests.filter(status=Status.SUBMITTED).order_by("submitted_at")[:5],
+        "my_reviews": requests.filter(status=Status.UNDER_REVIEW, evaluator=request.user)[:5],
+    }
+    return render(request, "dashboards/evaluator.html", context)
 
 
 @never_cache
@@ -89,6 +113,9 @@ def admin_dashboard(request):
         "program_count": Program.objects.count(),
         "course_count": Course.objects.count(),
         "issuer_count": CredentialIssuer.objects.count(),
+        "request_total": EquivalencyRequest.objects.count(),
+        "request_counts": status_counts(EquivalencyRequest.objects.all()),
+        "recent_activity": RequestActivity.objects.select_related("request", "actor")[:6],
     }
     return render(request, "dashboards/admin.html", context)
 
