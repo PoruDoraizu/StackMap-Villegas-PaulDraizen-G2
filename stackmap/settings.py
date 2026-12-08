@@ -6,12 +6,15 @@ committed). See .env.example for the variables you need to set.
 """
 
 import os
+import sys
 from pathlib import Path
 
 import dj_database_url
 from django.contrib.messages import constants as message_constants
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
+
+from .storage_settings import build_storages
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -167,6 +170,14 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 # Credential evidence is private: never served directly, only through a view that checks permissions.
 PRIVATE_MEDIA_ROOT = BASE_DIR / "private_media"
+
+# Uploaded files go to Supabase Storage when it is configured in .env, so they survive
+# redeploys and are not tied to one server's disk. Without keys, and always while the
+# tests run, they stay on the local disk. See stackmap/storage_settings.py.
+STORAGES = build_storages(
+    os.environ, PRIVATE_MEDIA_ROOT, running_tests=len(sys.argv) > 1 and sys.argv[1] == "test"
+)
+USE_SUPABASE_STORAGE = STORAGES["evidence"]["BACKEND"] != "django.core.files.storage.FileSystemStorage"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
