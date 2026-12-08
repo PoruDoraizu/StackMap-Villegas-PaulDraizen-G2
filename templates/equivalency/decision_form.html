@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Record decision{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow"><a href="{{ req.get_absolute_url }}">{{ req.reference }}</a></p>
+    <h1>Record decision</h1>
+    <p class="muted">{{ req.student.get_full_name }} · {{ req.microcredential.title }} → {{ req.course.code }} {{ req.course.title }}</p>
+  </div>
+</div>
+
+<div class="grid grid-2 align-start">
+  <div class="card">
+    {% include "includes/form_errors.html" %}
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <div class="field{% if form.decision.errors %} has-error{% endif %}">
+        <label>Decision <span class="req">*</span></label>
+        <div class="radio-list">{{ form.decision }}</div>
+        {% for error in form.decision.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+      </div>
+      {% include "includes/field.html" with field=form.decision_remarks %}
+      {% include "includes/field.html" with field=form.recommendation %}
+      <p class="help">A decision is final and is recorded in the request history.</p>
+      <div class="actions">
+        <button type="submit" class="btn btn-primary">Record decision</button>
+        <a href="{{ req.get_absolute_url }}" class="btn btn-ghost">Cancel</a>
+      </div>
+    </form>
+  </div>
+  <div class="card">
+    <h3>Outcome coverage</h3>
+    <table class="table compact">
+      <tbody>
+        {% for row in coverage %}
+          <tr>
+            <td><strong>{{ row.outcome.code }}</strong></td>
+            <td>{{ row.mappings|length }} mapping{{ row.mappings|length|pluralize }}</td>
+            <td class="right">{% if row.covered %}<span class="tag tag-ok">Covered</span>{% else %}<span class="tag">Not covered</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

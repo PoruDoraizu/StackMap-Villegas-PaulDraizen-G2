@@ -14,7 +14,66 @@ decisions; administrators maintain programs, courses, issuers and accounts.
 - PostgreSQL / Supabase
 - Pillow (profile photos), WhiteNoise (static files), python-dotenv (configuration)
 
-## Phase 1: Account Feature
+## Core feature: Microcredential Equivalency Review (Project Development 2)
+
+The core feature is the full equivalency review flow, from a student's microcredential
+to an evaluator's final decision.
+
+```
+Admin sets up catalog ─► Student registers microcredential ─► Student submits request
+                                                                     │
+      Student sees decision ◄─ Evaluator records decision ◄─ Evaluator maps outcomes ◄─ Evaluator starts review
+```
+
+| Step | Who | What happens |
+|---|---|---|
+| 1. Academic catalog | Administrator | Creates degree programs, courses, course learning outcomes (CLOs) and credential issuers (`/catalog/`). |
+| 2. Register a microcredential | Student | Adds title, issuer, completion/expiry dates, learning hours, verification link, an evidence file (PDF/JPG/PNG, max 5 MB) and the credential's learning outcomes (`/microcredentials/`). |
+| 3. Submit an equivalency request | Student | Picks one of their own microcredentials and an eligible course, and writes a justification (`/requests/new/`). |
+| 4. Start review | Academic evaluator | Claims a submitted request from the review queue; it becomes *Under review* and is assigned to them. |
+| 5. Map outcomes | Assigned evaluator | Links each credential outcome to a course outcome as *Fully*, *Partially* or *Minimally corresponds*, with remarks. |
+| 6. Record decision | Assigned evaluator | Approves or denies with required remarks and an optional recommendation. |
+| 7. History | Everyone with access | Every submission, edit, review start, mapping change and decision is logged with who and when. |
+
+### CRUD operations
+
+| Record | Create | Read | Update | Delete |
+|---|---|---|---|---|
+| Program, course, course outcome, issuer | Admin | Admin | Admin | Admin (blocked if in use; mark inactive instead) |
+| Microcredential + its learning outcomes | Student (own) | Owner, evaluators, admins | Owner, until a request using it is under review | Owner, if never used in a request |
+| Equivalency request | Student (own) | Owner, evaluators, admins | Owner, while *Submitted* | Owner, while *Submitted* |
+| Outcome mapping | Assigned evaluator | Owner, evaluators, admins | Assigned evaluator, while *Under review* | Assigned evaluator, while *Under review* |
+| Decision | Assigned evaluator | Owner, evaluators, admins | Final once recorded | — |
+
+### Business rules and validation
+
+- A completion date cannot be in the future; an expiry date cannot be before the completion date.
+- A microcredential needs at least one learning outcome and an evidence file of an allowed type and size.
+- Students can only use their **own** microcredentials, and only **active** courses that are open for equivalency and have learning outcomes.
+- Expired microcredentials cannot be submitted.
+- A student can have only **one open or approved request per course** (also enforced by a database constraint). A denied request can be resubmitted.
+- Only one evaluator can claim a request (row locking prevents two evaluators claiming it at once).
+- A mapping must link an outcome of the request's microcredential to an outcome of the request's course, and cannot be duplicated.
+- A request can be **approved only when every course learning outcome is covered** by at least one *full* or *partial* mapping. Remarks are required for every decision.
+- Evidence files are stored outside the public media folder and served only to the owner, evaluators and admins.
+
+### Role-based access
+
+| Role | Dashboard shows | Can access |
+|---|---|---|
+| Student | Own microcredentials, request status counts, recent requests | Own microcredentials and requests only |
+| Academic Evaluator | Requests waiting for review, own reviews in progress, mapping/decision counts | Review queue with search and filters; maps and decides requests assigned to them |
+| Administrator | User counts, request status counts, recent request activity, catalog counts | Users, academic catalog, all microcredentials and requests (read-only for reviews) |
+
+### Data model (relationships)
+
+- `Program` 1─* `Course` 1─* `CourseOutcome`
+- `CredentialIssuer` 1─* `Microcredential` *─1 `User` (student); `Microcredential` 1─* `CredentialOutcome`
+- `EquivalencyRequest` *─1 `User` (student), *─1 `Microcredential`, *─1 `Course`, *─1 `User` (evaluator)
+- `OutcomeMapping` *─1 `EquivalencyRequest`, *─1 `CredentialOutcome`, *─1 `CourseOutcome`, *─1 `User` (mapped by)
+- `RequestActivity` *─1 `EquivalencyRequest`, *─1 `User` (actor)
+
+## Account feature (Project Development 1)
 
 | Requirement | Implementation |
 |---|---|
@@ -42,7 +101,7 @@ A superuser created with `createsuperuser` is automatically an Administrator.
    - `SECRET_KEY`: generate one with
      `python -c "from django.core.management.utils import get_random_secret_key as k; print(k())"`
    - `DATABASE_URL`: your Supabase or PostgreSQL connection string
-     (Supabase: *Project Settings → Database → Connection string → URI*, add `?sslmode=require`).
+     (Supabase: *Connect → Session pooler*, then add `?sslmode=require`).
 
 3. Create the tables and an administrator account:
 
@@ -51,13 +110,16 @@ A superuser created with `createsuperuser` is automatically an Administrator.
    python manage.py createsuperuser
    ```
 
-4. (Optional) Create one demo account per role:
+4. (Optional) Load sample data and demo accounts:
 
    ```bash
+   python manage.py seed_catalog
    python manage.py seed_demo_users --password "Choose-A-Password"
    ```
 
-   This creates `admin_demo`, `evaluator_demo` and `student_demo`.
+   `seed_catalog` adds a BSIT program with four courses (each with three learning outcomes)
+   and six credential issuers. `seed_demo_users` creates `admin_demo`, `evaluator_demo`
+   and `student_demo`.
 
 5. Run the server and open http://127.0.0.1:8000/:
 
@@ -65,22 +127,39 @@ A superuser created with `createsuperuser` is automatically an Administrator.
    python manage.py runserver
    ```
 
+### Trying the core feature
+
+1. Log in as `student_demo` → **My Microcredentials** → *Register a microcredential* (attach any PDF as evidence).
+2. Open the credential → *Request equivalency* → choose a course and submit.
+3. Log out, log in as `evaluator_demo` → **Review Queue** → open the request → *Start review*.
+4. *Add mapping* until every course outcome shows **Covered**, then *Record decision*.
+5. Log back in as `student_demo` to see the decision and the request history.
+
 ## Tests
 
 ```bash
-python manage.py test accounts
+python manage.py test
 ```
 
-The tests cover registration validation, password hashing, login and logout,
-redirects for logged-out users, blocking of other roles' dashboards, admin role
-management, and profile editing.
+75 automated tests cover the account feature, catalog management, microcredential CRUD and
+validation, the request workflow and its business rules, access control for every role, and
+the dashboards.
+
+## Branching
+
+- `main`: stable code only
+- `develop`: integration branch
+- `feature/<name>`: one branch per feature, merged into `develop` through pull requests
 
 ## Project structure
 
 ```
-accounts/            custom User model, forms, views, role decorator, tests
-  management/        seed_demo_users command
+accounts/            custom User model, roles, registration, login, dashboards, profile
+catalog/             programs, courses, course learning outcomes, credential issuers
+microcredentials/    student microcredentials, learning outcomes, private evidence files
+equivalency/         equivalency requests, outcome mappings, decisions, activity history
 stackmap/            project settings and root URLs
-templates/           base layout, account pages, role dashboards, 403/404
+templates/           page templates for every app
 static/css/          stylesheet
+docs/                project development reports
 ```

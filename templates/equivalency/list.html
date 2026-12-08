@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{% if user.is_student %}My equivalency requests{% else %}Equivalency requests{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Equivalency requests</p>
+    <h1>{% if user.is_student %}My equivalency requests{% elif user.is_evaluator %}Review queue{% else %}All equivalency requests{% endif %}</h1>
+  </div>
+  {% if user.is_student %}
+    <a href="{% url 'equivalency:create' %}" class="btn btn-primary">New request</a>
+  {% endif %}
+</div>
+
+<form method="get" class="filters card filters-wrap">
+  <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Search credential, issuer, course{% if not user.is_student %} or student{% endif %}" aria-label="Search requests">
+  <select name="status" aria-label="Filter by status">
+    <option value="">All statuses</option>
+    <option value="open" {% if selected.status == "open" %}selected{% endif %}>Open (submitted or under review)</option>
+    {% for value, label in statuses %}
+      <option value="{{ value }}" {% if selected.status == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  {% if not user.is_student %}
+    <select name="program" aria-label="Filter by program">
+      <option value="">All programs</option>
+      {% for program in programs %}
+        <option value="{{ program.pk }}" {% if selected.program == program.pk|stringformat:"s" %}selected{% endif %}>{{ program.code }}</option>
+      {% endfor %}
+    </select>
+  {% endif %}
+  <select name="course" aria-label="Filter by course">
+    <option value="">All courses</option>
+    {% for course in courses %}
+      <option value="{{ course.pk }}" {% if selected.course == course.pk|stringformat:"s" %}selected{% endif %}>{{ course.code }}</option>
+    {% endfor %}
+  </select>
+  {% if user.is_evaluator %}
+    <label class="check-inline"><input type="checkbox" name="mine" value="1" {% if selected.mine %}checked{% endif %}> Assigned to me</label>
+  {% endif %}
+  <button type="submit" class="btn btn-secondary">Filter</button>
+  {% if request.GET %}<a href="{% url 'equivalency:list' %}" class="btn btn-ghost">Clear</a>{% endif %}
+</form>
+
+<div class="card table-card">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Reference</th>
+        {% if not user.is_student %}<th>Student</th>{% endif %}
+        <th>Microcredential</th><th>Course</th><th>Status</th>
+        {% if not user.is_student %}<th>Evaluator</th>{% endif %}
+        <th>Submitted</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for req in requests %}
+        <tr>
+          <td><a href="{{ req.get_absolute_url }}"><strong>{{ req.reference }}</strong></a></td>
+          {% if not user.is_student %}<td>{{ req.student.get_full_name|default:req.student.username }}</td>{% endif %}
+          <td>{{ req.microcredential.title }}<br><small class="muted">{{ req.microcredential.issuer.name }}</small></td>
+          <td>{{ req.course.code }}<br><small class="muted">{{ req.course.title }}</small></td>
+          <td>{% include "equivalency/_status.html" with status=req.status label=req.get_status_display %}</td>
+          {% if not user.is_student %}<td>{{ req.evaluator.get_full_name|default:"—" }}</td>{% endif %}
+          <td>{{ req.submitted_at|date:"M j, Y" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="empty">
+          {% if user.is_student and not request.GET %}You have not submitted any requests yet. <a href="{% url 'equivalency:create' %}">Submit your first request</a>.{% else %}No requests match your filters.{% endif %}
+        </td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "includes/pagination.html" %}
+{% endblock %}

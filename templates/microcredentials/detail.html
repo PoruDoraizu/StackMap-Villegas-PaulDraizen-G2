@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}{{ credential.title }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow"><a href="{% url 'microcredentials:list' %}">{% if user.is_student %}My microcredentials{% else %}Microcredentials{% endif %}</a></p>
+    <h1>{{ credential.title }}</h1>
+    <p class="muted">{{ credential.issuer.name }} · {{ credential.issuer.get_issuer_type_display }}</p>
+  </div>
+  {% if is_owner %}
+    <div class="actions">
+      <a href="{% url 'equivalency:create' %}?microcredential={{ credential.pk }}" class="btn btn-primary">Request equivalency</a>
+      {% if not credential.is_locked %}
+        <a href="{% url 'microcredentials:update' credential.pk %}" class="btn btn-secondary">Edit</a>
+        {% if not equivalency_requests %}<a href="{% url 'microcredentials:delete' credential.pk %}" class="btn btn-ghost link-danger">Delete</a>{% endif %}
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+
+<section class="grid grid-2">
+  <div class="card">
+    <h3>Credential details</h3>
+    <dl class="details">
+      {% if not is_owner %}
+        <div><dt>Student</dt><dd>{{ credential.student.get_full_name|default:credential.student.username }} ({{ credential.student.student_number|default:"no ID" }})</dd></div>
+      {% endif %}
+      <div><dt>Credential ID</dt><dd>{{ credential.credential_number|default:"—" }}</dd></div>
+      <div><dt>Completed</dt><dd>{{ credential.completion_date|date:"F j, Y" }}</dd></div>
+      <div><dt>Expires</dt><dd>{{ credential.expiry_date|date:"F j, Y"|default:"Does not expire" }}{% if credential.is_expired %} <span class="tag">Expired</span>{% endif %}</dd></div>
+      <div><dt>Learning hours</dt><dd>{{ credential.learning_hours|default:"—" }}</dd></div>
+      <div><dt>Verification link</dt><dd>{% if credential.verification_url %}<a href="{{ credential.verification_url }}" target="_blank" rel="noopener noreferrer">Open</a>{% else %}—{% endif %}</dd></div>
+      <div><dt>Evidence</dt><dd><a href="{% url 'microcredentials:evidence' credential.pk %}">{{ credential.evidence_filename }}</a></dd></div>
+      <div><dt>Registered</dt><dd>{{ credential.created_at|date:"M j, Y" }}</dd></div>
+    </dl>
+    {% if credential.description %}<p class="prose" style="margin-top:16px;">{{ credential.description }}</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <h3>Learning outcomes</h3>
+    <ol class="outcome-list">
+      {% for outcome in credential.outcomes.all %}
+        <li>{{ outcome.description }}</li>
+      {% endfor %}
+    </ol>
+  </div>
+</section>
+<div class="card table-card">
+  <div class="section-head pad"><h3>Equivalency requests using this credential</h3></div>
+  <table class="table">
+    <thead><tr><th>Reference</th><th>Course</th><th>Status</th><th>Submitted</th></tr></thead>
+    <tbody>
+      {% for req in equivalency_requests %}
+        <tr>
+          <td><a href="{{ req.get_absolute_url }}">{{ req.reference }}</a></td>
+          <td>{{ req.course.code }} – {{ req.course.title }}</td>
+          <td>{% include "equivalency/_status.html" with status=req.status label=req.get_status_display %}</td>
+          <td>{{ req.submitted_at|date:"M j, Y" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="empty">Not used in any request yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if is_owner and credential.is_locked %}
+  <p class="muted small">This credential is locked because a request using it is under review or decided.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{% if user.is_student %}My microcredentials{% else %}Microcredentials{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Microcredentials</p>
+    <h1>{% if user.is_student %}My microcredentials{% else %}Registered microcredentials{% endif %}</h1>
+    {% if not user.is_student %}<p class="muted">All microcredentials registered by students.</p>{% endif %}
+  </div>
+  {% if user.is_student %}
+    <a href="{% url 'microcredentials:create' %}" class="btn btn-primary">Register a microcredential</a>
+  {% endif %}
+</div>
+
+<form method="get" class="filters card">
+  <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Search title, issuer, credential ID{% if not user.is_student %} or student{% endif %}" aria-label="Search microcredentials">
+  <select name="issuer" aria-label="Filter by issuer">
+    <option value="">All issuers</option>
+    {% for issuer in issuers %}
+      <option value="{{ issuer.pk }}" {% if selected_issuer == issuer.pk|stringformat:"s" %}selected{% endif %}>{{ issuer.name }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="btn btn-secondary">Filter</button>
+  {% if request.GET.q or selected_issuer %}<a href="{% url 'microcredentials:list' %}" class="btn btn-ghost">Clear</a>{% endif %}
+</form>
+
+<div class="card table-card">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Title</th><th>Issuer</th>{% if not user.is_student %}<th>Student</th>{% endif %}
+        <th>Completed</th><th>Outcomes</th><th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for credential in credentials %}
+        <tr>
+          <td><a href="{{ credential.get_absolute_url }}"><strong>{{ credential.title }}</strong></a></td>
+          <td>{{ credential.issuer.name }}</td>
+          {% if not user.is_student %}<td>{{ credential.student.get_full_name|default:credential.student.username }}</td>{% endif %}
+          <td>{{ credential.completion_date|date:"M j, Y" }}{% if credential.is_expired %} <span class="tag">Expired</span>{% endif %}</td>
+          <td>{{ credential.outcome_count }}</td>
+          <td class="actions-cell">
+            <a href="{{ credential.get_absolute_url }}">View</a>
+            {% if credential.student_id == user.pk %}<a href="{% url 'microcredentials:update' credential.pk %}">Edit</a>{% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="empty">
+          {% if user.is_student %}You have not registered any microcredentials yet. <a href="{% url 'microcredentials:create' %}">Register your first one</a>.{% else %}No microcredentials found.{% endif %}
+        </td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "includes/pagination.html" %}
+{% endblock %}

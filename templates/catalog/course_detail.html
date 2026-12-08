@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}{{ course.code }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow"><a href="{% url 'catalog:course_list' %}">Courses</a> · {{ course.program.code }}</p>
+    <h1>{{ course.code }} – {{ course.title }}</h1>
+    <p class="muted">{{ course.program.name }} · {{ course.units }} unit{{ course.units|pluralize }}</p>
+  </div>
+  <div class="actions">
+    <a href="{% url 'catalog:course_update' course.pk %}" class="btn btn-secondary">Edit course</a>
+    <a href="{% url 'catalog:course_delete' course.pk %}" class="btn btn-ghost link-danger">Delete</a>
+  </div>
+</div>
+
+<section class="grid grid-2">
+  <div class="card">
+    <h3>Course details</h3>
+    <dl class="details">
+      <div><dt>Status</dt><dd>{% if course.is_active %}Active{% else %}Inactive{% endif %}</dd></div>
+      <div><dt>Equivalency requests</dt><dd>{% if course.is_requestable %}Open{% else %}Closed{% endif %}</dd></div>
+    </dl>
+    {% if course.description %}<p class="prose">{{ course.description }}</p>{% endif %}
+  </div>
+  <div class="card">
+    <h3>About learning outcomes</h3>
+    <p class="muted">Evaluators map each microcredential learning outcome to these course learning outcomes. A request can only be approved when every course outcome is covered.</p>
+  </div>
+</section>
+
+<div class="card table-card">
+  <div class="section-head" style="padding: 18px 16px 0;">
+    <h3>Course learning outcomes ({{ course.outcomes.all|length }})</h3>
+    <a href="{% url 'catalog:outcome_create' course.pk %}" class="btn btn-primary">Add outcome</a>
+  </div>
+  <table class="table">
+    <thead><tr><th style="width:90px">Code</th><th>Learning outcome</th><th></th></tr></thead>
+    <tbody>
+      {% for outcome in course.outcomes.all %}
+        <tr>
+          <td><strong>{{ outcome.code }}</strong></td>
+          <td>{{ outcome.description }}</td>
+          <td class="actions-cell">
+            <a href="{% url 'catalog:outcome_update' outcome.pk %}">Edit</a>
+            <a href="{% url 'catalog:outcome_delete' outcome.pk %}" class="link-danger">Delete</a>
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="3" class="empty">No learning outcomes yet. Students cannot request equivalency for this course until outcomes are added.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

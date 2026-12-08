@@ -12,6 +12,7 @@ __pycache__/
 # Django
 db.sqlite3
 media/
+private_media/
 staticfiles/
 
 # Editors / OS
