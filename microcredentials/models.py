@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.core.files.storage import FileSystemStorage
 from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models import F, Q
 from django.urls import reverse
 from django.utils import timezone
 
@@ -51,6 +52,18 @@ class Microcredential(models.Model):
 
     class Meta:
         ordering = ["-completion_date", "title"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(expiry_date__isnull=True) | Q(expiry_date__gte=F("completion_date")),
+                name="credential_expiry_not_before_completion",
+                violation_error_message="The expiry date cannot be before the completion date.",
+            ),
+            models.CheckConstraint(
+                condition=Q(learning_hours__isnull=True) | Q(learning_hours__gte=1, learning_hours__lte=2000),
+                name="credential_learning_hours_1_to_2000",
+                violation_error_message="Learning hours must be between 1 and 2000.",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.title} ({self.issuer})"

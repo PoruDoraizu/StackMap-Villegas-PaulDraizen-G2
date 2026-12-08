@@ -1,5 +1,6 @@
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models import Q
 
 
 class TimeStampedModel(models.Model):
@@ -45,7 +46,12 @@ class Course(TimeStampedModel):
     class Meta:
         ordering = ["program__code", "code"]
         constraints = [
-            models.UniqueConstraint(fields=["program", "code"], name="unique_course_code_per_program")
+            models.UniqueConstraint(fields=["program", "code"], name="unique_course_code_per_program"),
+            models.CheckConstraint(
+                condition=Q(units__gte=1, units__lte=6),
+                name="course_units_1_to_6",
+                violation_error_message="A course has between 1 and 6 units.",
+            ),
         ]
 
     def __str__(self):
