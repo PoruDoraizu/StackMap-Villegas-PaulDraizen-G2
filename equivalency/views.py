@@ -36,10 +36,8 @@ def get_visible_request(user, pk):
 
 
 def get_own_changeable_request(request, pk):
-    req = get_object_or_404(EquivalencyRequest, pk=pk)
-    if req.student_id != request.user.pk:
-        raise PermissionDenied("You can only change your own requests.")
-    return req
+    # Another student's request answers 404, exactly like a request that does not exist.
+    return get_object_or_404(EquivalencyRequest, pk=pk, student=request.user)
 
 
 def get_reviewable_request(user, pk):

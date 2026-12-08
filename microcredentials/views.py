@@ -1,6 +1,5 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, ProtectedError, Q
@@ -30,10 +29,9 @@ def get_visible_credential(user, pk):
 
 
 def get_own_credential(user, pk):
-    credential = get_object_or_404(Microcredential, pk=pk)
-    if credential.student_id != user.pk:
-        raise PermissionDenied("You can only change your own microcredentials.")
-    return credential
+    # Filtering by owner returns 404 for someone else's credential, the same answer as
+    # for an id that does not exist, so changing the id in the URL reveals nothing.
+    return get_object_or_404(Microcredential, pk=pk, student=user)
 
 
 @never_cache
@@ -147,6 +145,7 @@ def credential_delete(request, pk):
     return render(request, "microcredentials/confirm_delete.html", {"credential": credential})
 
 
+@never_cache
 @login_required
 def credential_evidence(request, pk):
     """Serve the evidence file only to the owner, evaluators and admins."""
