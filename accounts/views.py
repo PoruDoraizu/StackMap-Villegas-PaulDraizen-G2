@@ -1,13 +1,13 @@
 from django.contrib import messages
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count
-from django.shortcuts import redirect, render
+from django.db.models import Count, Q
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.views.decorators.cache import never_cache
 
 from .decorators import role_required
-from .forms import LoginForm, ProfileForm, RegistrationForm
+from .forms import LoginForm, ProfileForm, RegistrationForm, RoleForm
 from .models import User
 
 
@@ -85,6 +85,48 @@ def admin_dashboard(request):
         "recent_users": User.objects.order_by("-date_joined")[:5],
     }
     return render(request, "dashboards/admin.html", context)
+
+
+@never_cache
+@role_required(User.Role.ADMIN)
+def user_list(request):
+    users = User.objects.all()
+    query = request.GET.get("q", "").strip()
+    role = request.GET.get("role", "")
+    if query:
+        users = users.filter(
+            Q(username__icontains=query)
+            | Q(first_name__icontains=query)
+            | Q(last_name__icontains=query)
+            | Q(email__icontains=query)
+            | Q(student_number__icontains=query)
+        )
+    if role in User.Role.values:
+        users = users.filter(role=role)
+    return render(
+        request,
+        "accounts/user_list.html",
+        {"users": users, "query": query, "role": role, "roles": User.Role.choices},
+    )
+
+
+@never_cache
+@role_required(User.Role.ADMIN)
+def user_edit_role(request, pk):
+    target = get_object_or_404(User, pk=pk)
+    if target == request.user:
+        messages.error(request, "You cannot change your own role or deactivate your own account.")
+        return redirect("accounts:user_list")
+
+    if request.method == "POST":
+        form = RoleForm(request.POST, instance=target)
+        if form.is_valid():
+            form.save()
+            messages.success(request, f"Updated {target.username}: {target.get_role_display()}.")
+            return redirect("accounts:user_list")
+    else:
+        form = RoleForm(instance=target)
+    return render(request, "accounts/user_edit_role.html", {"form": form, "target": target})
 
 
 @never_cache

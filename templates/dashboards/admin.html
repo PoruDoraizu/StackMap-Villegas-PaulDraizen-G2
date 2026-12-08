@@ -8,6 +8,7 @@
     <p class="muted">Manage accounts and the reference data used in equivalency reviews.</p>
   </div>
   <div class="actions">
+    <a href="{% url 'accounts:user_list' %}" class="btn btn-primary">Manage users</a>
     {% if user.is_staff %}<a href="{% url 'admin:index' %}" class="btn btn-secondary">Django admin</a>{% endif %}
   </div>
 </div>
@@ -39,6 +40,7 @@
   <div class="card">
     <h3>Reference data</h3>
     <ul class="linklist">
+      <li><a href="{% url 'accounts:user_list' %}">User accounts and roles</a></li>
       <li><span class="soon">Degree programs</span> <small class="muted">coming in a later phase</small></li>
       <li><span class="soon">Courses and learning outcomes</span> <small class="muted">coming in a later phase</small></li>
       <li><span class="soon">Credential issuers</span> <small class="muted">coming in a later phase</small></li>

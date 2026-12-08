@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Administration</p>
+    <h1>User accounts</h1>
+  </div>
+</div>
+
+<form method="get" class="filters card">
+  <input type="search" name="q" value="{{ query }}" placeholder="Search name, username, email or student ID" aria-label="Search users">
+  <select name="role" aria-label="Filter by role">
+    <option value="">All roles</option>
+    {% for value, label in roles %}
+      <option value="{{ value }}" {% if value == role %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="btn btn-secondary">Filter</button>
+  {% if query or role %}<a href="{% url 'accounts:user_list' %}" class="btn btn-ghost">Clear</a>{% endif %}
+</form>
+
+<div class="card table-card">
+  <table class="table">
+    <thead>
+      <tr><th>Name</th><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for u in users %}
+        <tr>
+          <td>{{ u.get_full_name|default:"—" }}</td>
+          <td>{{ u.username }}</td>
+          <td>{{ u.email }}</td>
+          <td><span class="badge badge-{{ u.role|lower }}">{{ u.get_role_display }}</span></td>
+          <td>{% if u.is_active %}Active{% else %}<span class="muted">Inactive</span>{% endif %}</td>
+          <td>{{ u.date_joined|date:"M j, Y" }}</td>
+          <td class="right">
+            {% if u != user %}<a href="{% url 'accounts:user_edit_role' u.pk %}">Edit role</a>{% else %}<span class="muted">You</span>{% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="empty">No users match your filters.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

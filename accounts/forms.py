@@ -90,3 +90,11 @@ class ProfileForm(forms.ModelForm):
             raise forms.ValidationError(f"The photo must be {MAX_PHOTO_SIZE_MB} MB or smaller.")
         return photo
 
+
+class RoleForm(forms.ModelForm):
+    """Used by administrators to change a user's role or deactivate an account."""
+
+    class Meta:
+        model = User
+        fields = ("role", "is_active")
+        labels = {"is_active": "Account active"}
