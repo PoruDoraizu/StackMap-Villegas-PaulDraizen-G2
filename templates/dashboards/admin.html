@@ -41,9 +41,9 @@
     <h3>Reference data</h3>
     <ul class="linklist">
       <li><a href="{% url 'accounts:user_list' %}">User accounts and roles</a></li>
-      <li><span class="soon">Degree programs</span> <small class="muted">coming in a later phase</small></li>
-      <li><span class="soon">Courses and learning outcomes</span> <small class="muted">coming in a later phase</small></li>
-      <li><span class="soon">Credential issuers</span> <small class="muted">coming in a later phase</small></li>
+      <li><a href="{% url 'catalog:program_list' %}">Degree programs</a> <small class="muted">{{ program_count }}</small></li>
+      <li><a href="{% url 'catalog:course_list' %}">Courses and learning outcomes</a> <small class="muted">{{ course_count }} courses</small></li>
+      <li><a href="{% url 'catalog:issuer_list' %}">Credential issuers</a> <small class="muted">{{ issuer_count }}</small></li>
       <li><span class="soon">Reports</span> <small class="muted">coming in a later phase</small></li>
     </ul>
   </div>
