@@ -64,13 +64,13 @@ def dashboard(request):
     return redirect(request.user.dashboard_url_name)
 
 
-@never_cache
-@role_required(User.Role.STUDENT)
 def status_counts(queryset):
     counts = dict(queryset.values_list("status").annotate(n=Count("id")))
     return {status.lower(): counts.get(status, 0) for status in EquivalencyRequest.Status.values}
 
 
+@never_cache
+@role_required(User.Role.STUDENT)
 def student_dashboard(request):
     my_requests = request.user.equivalency_requests.select_related("course", "microcredential")
     context = {
