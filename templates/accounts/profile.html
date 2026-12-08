@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}My profile{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Account</p>
+    <h1>My profile</h1>
+  </div>
+  <div class="actions">
+    <a href="{% url 'accounts:password_change' %}" class="btn btn-secondary">Change password</a>
+    <a href="{% url 'accounts:profile_edit' %}" class="btn btn-primary">Edit profile</a>
+  </div>
+</div>
+
+<div class="card profile-card">
+  <div class="profile-id">
+    {% if profile_user.profile_photo %}
+      <img class="avatar-lg" src="{{ profile_user.profile_photo.url }}" alt="Profile photo of {{ profile_user.get_full_name }}">
+    {% else %}
+      <span class="avatar-lg avatar-initials">{{ profile_user.initials }}</span>
+    {% endif %}
+    <div>
+      <h2>{{ profile_user.get_full_name|default:profile_user.username }}</h2>
+      <span class="badge badge-{{ profile_user.role|lower }}">{{ profile_user.get_role_display }}</span>
+    </div>
+  </div>
+
+  <dl class="details">
+    <div><dt>Username</dt><dd>{{ profile_user.username }}</dd></div>
+    <div><dt>Email</dt><dd>{{ profile_user.email }}</dd></div>
+    {% if profile_user.is_student %}
+      <div><dt>Student ID number</dt><dd>{{ profile_user.student_number|default:"—" }}</dd></div>
+    {% endif %}
+    <div><dt>Contact number</dt><dd>{{ profile_user.contact_number|default:"—" }}</dd></div>
+    <div><dt>Member since</dt><dd>{{ profile_user.date_joined|date:"F j, Y" }}</dd></div>
+    <div><dt>Last login</dt><dd>{{ profile_user.last_login|date:"F j, Y g:i A"|default:"—" }}</dd></div>
+  </dl>
+</div>
+{% endblock %}

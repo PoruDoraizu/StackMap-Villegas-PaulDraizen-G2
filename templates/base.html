@@ -26,10 +26,17 @@
         {% endif %}
       </nav>
       <div class="usermenu">
-        <span class="userchip-text">
-          <strong>{{ user.get_full_name|default:user.username }}</strong>
-          <small>{{ user.get_role_display }}</small>
-        </span>
+        <a class="userchip" href="{% url 'accounts:profile' %}" title="My profile">
+          {% if user.profile_photo %}
+            <img src="{{ user.profile_photo.url }}" alt="">
+          {% else %}
+            <span class="avatar-sm">{{ user.initials }}</span>
+          {% endif %}
+          <span class="userchip-text">
+            <strong>{{ user.get_full_name|default:user.username }}</strong>
+            <small>{{ user.get_role_display }}</small>
+          </span>
+        </a>
         <form method="post" action="{% url 'accounts:logout' %}">
           {% csrf_token %}
           <button type="submit" class="btn btn-ghost">Log out</button>

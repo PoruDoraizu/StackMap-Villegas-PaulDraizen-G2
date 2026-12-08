@@ -3,10 +3,11 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count
 from django.shortcuts import redirect, render
+from django.urls import reverse_lazy
 from django.views.decorators.cache import never_cache
 
 from .decorators import role_required
-from .forms import LoginForm, RegistrationForm
+from .forms import LoginForm, ProfileForm, RegistrationForm
 from .models import User
 
 
@@ -84,3 +85,35 @@ def admin_dashboard(request):
         "recent_users": User.objects.order_by("-date_joined")[:5],
     }
     return render(request, "dashboards/admin.html", context)
+
+
+@never_cache
+@login_required
+def profile(request):
+    # Always the logged-in user's own record; there is no user id in the URL.
+    return render(request, "accounts/profile.html", {"profile_user": request.user})
+
+
+@never_cache
+@login_required
+def profile_edit(request):
+    if request.method == "POST":
+        form = ProfileForm(request.POST, request.FILES, instance=request.user)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Your profile has been updated.")
+            return redirect("accounts:profile")
+        messages.error(request, "Please correct the errors below.")
+    else:
+        form = ProfileForm(instance=request.user)
+    return render(request, "accounts/profile_edit.html", {"form": form})
+
+
+class PasswordChangeView(auth_views.PasswordChangeView):
+    template_name = "accounts/password_change.html"
+    success_url = reverse_lazy("accounts:profile")
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, "Your password has been changed.")
+        return response

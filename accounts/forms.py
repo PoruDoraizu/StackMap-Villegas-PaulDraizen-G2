@@ -3,6 +3,8 @@ from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 
 from .models import User
 
+MAX_PHOTO_SIZE_MB = 2
+
 
 class RegistrationForm(UserCreationForm):
     """Public sign-up form. New accounts are always student accounts."""
@@ -49,4 +51,42 @@ class LoginForm(AuthenticationForm):
         "invalid_login": "Invalid username/email or password. Please try again.",
         "inactive": "This account has been deactivated. Please contact an administrator.",
     }
+
+
+class ProfileForm(forms.ModelForm):
+    """Lets a user edit their own details. Role and username cannot be changed here."""
+
+    class Meta:
+        model = User
+        fields = ("first_name", "last_name", "email", "student_number", "contact_number", "profile_photo")
+        widgets = {"profile_photo": forms.ClearableFileInput(attrs={"accept": "image/*"})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["first_name"].required = True
+        self.fields["last_name"].required = True
+        if self.instance.is_student:
+            self.fields["student_number"].required = True
+        else:
+            del self.fields["student_number"]
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip().lower()
+        taken = User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk)
+        if taken.exists():
+            raise forms.ValidationError("Another account already uses this email address.")
+        return email
+
+    def clean_student_number(self):
+        number = self.cleaned_data["student_number"].strip()
+        taken = User.objects.filter(student_number__iexact=number).exclude(pk=self.instance.pk)
+        if taken.exists():
+            raise forms.ValidationError("This student ID number is already registered.")
+        return number
+
+    def clean_profile_photo(self):
+        photo = self.cleaned_data.get("profile_photo")
+        if photo and hasattr(photo, "size") and photo.size > MAX_PHOTO_SIZE_MB * 1024 * 1024:
+            raise forms.ValidationError(f"The photo must be {MAX_PHOTO_SIZE_MB} MB or smaller.")
+        return photo
 

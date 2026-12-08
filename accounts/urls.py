@@ -13,4 +13,7 @@ urlpatterns = [
     path("dashboard/student/", views.student_dashboard, name="student_dashboard"),
     path("dashboard/evaluator/", views.evaluator_dashboard, name="evaluator_dashboard"),
     path("dashboard/admin/", views.admin_dashboard, name="admin_dashboard"),
+    path("profile/", views.profile, name="profile"),
+    path("profile/edit/", views.profile_edit, name="profile_edit"),
+    path("profile/password/", views.PasswordChangeView.as_view(), name="password_change"),
 ]

@@ -22,7 +22,7 @@
     <ol class="steps">
       <li class="done">Create your STACKMAP account</li>
       <li class="{% if user.contact_number and user.profile_photo %}done{% endif %}">
-        Complete your profile (contact number and photo)
+        Complete your <a href="{% url 'accounts:profile_edit' %}">profile</a> (contact number and photo)
       </li>
       <li>Register a microcredential with its issuer, completion date, evidence and learning outcomes</li>
       <li>Submit an equivalency request for an eligible course</li>
@@ -32,6 +32,8 @@
   <div class="card">
     <h3>Quick links</h3>
     <ul class="linklist">
+      <li><a href="{% url 'accounts:profile' %}">View my profile</a></li>
+      <li><a href="{% url 'accounts:password_change' %}">Change my password</a></li>
       <li><span class="soon">Register a microcredential</span> <small class="muted">coming in a later phase</small></li>
       <li><span class="soon">My equivalency requests</span> <small class="muted">coming in a later phase</small></li>
     </ul>
