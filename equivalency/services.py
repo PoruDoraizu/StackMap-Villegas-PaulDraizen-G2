@@ -1,5 +1,7 @@
 """Status changes for equivalency requests. Every change is written to RequestActivity."""
 
+import textwrap
+
 from django.db import transaction
 from django.utils import timezone
 
@@ -88,7 +90,8 @@ def record_decision(form, evaluator):
 
 
 def describe_mapping(mapping):
+    outcome = textwrap.shorten(mapping.credential_outcome.description, width=70, placeholder="…")
     return (
-        f"{mapping.course_outcome.code} ← “{mapping.credential_outcome.description[:60]}” "
+        f"{mapping.course_outcome.code} ← “{outcome}” "
         f"({mapping.get_level_display()})"
     )
