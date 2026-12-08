@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Admin dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Administrator dashboard</p>
+    <h1>Hello, {{ user.first_name|default:user.username }}</h1>
+    <p class="muted">Manage accounts and the reference data used in equivalency reviews.</p>
+  </div>
+  <div class="actions">
+    {% if user.is_staff %}<a href="{% url 'admin:index' %}" class="btn btn-secondary">Django admin</a>{% endif %}
+  </div>
+</div>
+
+<section class="grid grid-4">
+  <div class="stat card"><span class="stat-label">Total users</span><span class="stat-value">{{ total_users }}</span></div>
+  <div class="stat card"><span class="stat-label">Students</span><span class="stat-value">{{ student_count }}</span></div>
+  <div class="stat card"><span class="stat-label">Academic evaluators</span><span class="stat-value">{{ evaluator_count }}</span></div>
+  <div class="stat card"><span class="stat-label">Administrators</span><span class="stat-value">{{ admin_count }}</span></div>
+</section>
+
+<section class="grid grid-2">
+  <div class="card">
+    <h3>Recent registrations</h3>
+    <table class="table compact">
+      <tbody>
+        {% for u in recent_users %}
+          <tr>
+            <td>{{ u.get_full_name|default:u.username }}</td>
+            <td><span class="badge badge-{{ u.role|lower }}">{{ u.get_role_display }}</span></td>
+            <td class="right muted">{{ u.date_joined|date:"M j, Y" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td class="empty">No users yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h3>Reference data</h3>
+    <ul class="linklist">
+      <li><span class="soon">Degree programs</span> <small class="muted">coming in a later phase</small></li>
+      <li><span class="soon">Courses and learning outcomes</span> <small class="muted">coming in a later phase</small></li>
+      <li><span class="soon">Credential issuers</span> <small class="muted">coming in a later phase</small></li>
+      <li><span class="soon">Reports</span> <small class="muted">coming in a later phase</small></li>
+    </ul>
+  </div>
+</section>
+{% endblock %}

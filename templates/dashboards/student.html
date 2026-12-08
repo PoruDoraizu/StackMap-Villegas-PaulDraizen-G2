@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Student dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Student dashboard</p>
+    <h1>Hello, {{ user.first_name|default:user.username }}</h1>
+    <p class="muted">Student ID {{ user.student_number|default:"not set" }}</p>
+  </div>
+</div>
+
+<section class="grid grid-4">
+  <div class="stat card"><span class="stat-label">Microcredentials registered</span><span class="stat-value">0</span></div>
+  <div class="stat card"><span class="stat-label">Requests submitted</span><span class="stat-value">0</span></div>
+  <div class="stat card"><span class="stat-label">Under review</span><span class="stat-value">0</span></div>
+  <div class="stat card"><span class="stat-label">Decisions received</span><span class="stat-value">0</span></div>
+</section>
+
+<section class="grid grid-2">
+  <div class="card">
+    <h3>Getting started</h3>
+    <ol class="steps">
+      <li class="done">Create your STACKMAP account</li>
+      <li class="{% if user.contact_number and user.profile_photo %}done{% endif %}">
+        Complete your profile (contact number and photo)
+      </li>
+      <li>Register a microcredential with its issuer, completion date, evidence and learning outcomes</li>
+      <li>Submit an equivalency request for an eligible course</li>
+      <li>Track the status of your request until an evaluator records a decision</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h3>Quick links</h3>
+    <ul class="linklist">
+      <li><span class="soon">Register a microcredential</span> <small class="muted">coming in a later phase</small></li>
+      <li><span class="soon">My equivalency requests</span> <small class="muted">coming in a later phase</small></li>
+    </ul>
+  </div>
+</section>
+{% endblock %}

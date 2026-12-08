@@ -9,4 +9,8 @@ urlpatterns = [
     path("register/", views.register, name="register"),
     path("login/", views.LoginView.as_view(), name="login"),
     path("logout/", views.LogoutView.as_view(), name="logout"),
+    path("dashboard/", views.dashboard, name="dashboard"),
+    path("dashboard/student/", views.student_dashboard, name="student_dashboard"),
+    path("dashboard/evaluator/", views.evaluator_dashboard, name="evaluator_dashboard"),
+    path("dashboard/admin/", views.admin_dashboard, name="admin_dashboard"),
 ]

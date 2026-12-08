@@ -12,7 +12,19 @@
       <span class="brand-mark" aria-hidden="true"></span>STACKMAP
     </a>
     {% if user.is_authenticated %}
-      <nav class="mainnav" aria-label="Main"></nav>
+      <nav class="mainnav" aria-label="Main">
+        <a href="{% url 'accounts:dashboard' %}" class="{% if '/dashboard/' in request.path and 'users' not in request.path %}active{% endif %}">Dashboard</a>
+        {% if user.is_student %}
+          <span class="soon" title="Coming in a later phase">My Microcredentials</span>
+          <span class="soon" title="Coming in a later phase">Equivalency Requests</span>
+        {% elif user.is_evaluator %}
+          <span class="soon" title="Coming in a later phase">Review Queue</span>
+          <span class="soon" title="Coming in a later phase">Outcome Mappings</span>
+        {% elif user.is_stackmap_admin %}
+          <span class="soon" title="Coming in a later phase">Programs &amp; Courses</span>
+          <span class="soon" title="Coming in a later phase">Issuers</span>
+        {% endif %}
+      </nav>
       <div class="usermenu">
         <span class="userchip-text">
           <strong>{{ user.get_full_name|default:user.username }}</strong>

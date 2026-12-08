@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Evaluator dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Academic evaluator dashboard</p>
+    <h1>Hello, {{ user.first_name|default:user.username }}</h1>
+    <p class="muted">Review submitted microcredentials against course learning outcomes.</p>
+  </div>
+</div>
+
+<section class="grid grid-4">
+  <div class="stat card"><span class="stat-label">Pending requests</span><span class="stat-value">0</span></div>
+  <div class="stat card"><span class="stat-label">In review by me</span><span class="stat-value">0</span></div>
+  <div class="stat card"><span class="stat-label">Outcome mappings recorded</span><span class="stat-value">0</span></div>
+  <div class="stat card"><span class="stat-label">Decisions made</span><span class="stat-value">0</span></div>
+</section>
+
+<section class="grid grid-2">
+  <div class="card">
+    <h3>Review queue</h3>
+    <p class="empty">No equivalency requests are waiting for review.</p>
+    <p class="muted small">Requests submitted by students will appear here once the request module is added.</p>
+  </div>
+  <div class="card">
+    <h3>Evaluator tools</h3>
+    <ul class="linklist">
+      <li><span class="soon">Review queue</span> <small class="muted">coming in a later phase</small></li>
+      <li><span class="soon">Map credential outcomes to course outcomes</span> <small class="muted">coming in a later phase</small></li>
+      <li><span class="soon">Evaluation history</span> <small class="muted">coming in a later phase</small></li>
+    </ul>
+  </div>
+</section>
+{% endblock %}
