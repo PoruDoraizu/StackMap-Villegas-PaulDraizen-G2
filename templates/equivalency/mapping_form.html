@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow"><a href="{{ req.get_absolute_url }}">{{ req.reference }}</a></p>
+    <h1>{{ page_title }}</h1>
+    <p class="muted">{{ req.microcredential.title }} → {{ req.course.code }} {{ req.course.title }}</p>
+  </div>
+</div>
+
+<div class="grid grid-2 align-start">
+  <div class="card">
+    {% include "includes/form_errors.html" %}
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% for field in form %}{% include "includes/field.html" %}{% endfor %}
+      <div class="actions">
+        <button type="submit" class="btn btn-primary">Save mapping</button>
+        {% if not mapping %}<button type="submit" name="add_another" class="btn btn-secondary">Save and add another</button>{% endif %}
+        <a href="{{ req.get_absolute_url }}" class="btn btn-ghost">Cancel</a>
+      </div>
+    </form>
+  </div>
+  <div class="card">
+    <h3>Level of correspondence</h3>
+    <dl class="legend">
+      <dt>Fully corresponds</dt><dd>The credential outcome covers everything the course outcome requires.</dd>
+      <dt>Partially corresponds</dt><dd>It covers a substantial part; counts toward coverage.</dd>
+      <dt>Minimally corresponds</dt><dd>Only a small overlap; recorded but does not count as coverage.</dd>
+    </dl>
+    <p class="muted small">A request can be approved only when every course learning outcome has at least one full or partial mapping.</p>
+  </div>
+</div>
+{% endblock %}

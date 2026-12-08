@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}{{ req.reference }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow"><a href="{% url 'equivalency:list' %}">{% if user.is_student %}My equivalency requests{% else %}Equivalency requests{% endif %}</a></p>
+    <h1>{{ req.reference }} {% include "equivalency/_status.html" with status=req.status label=req.get_status_display %}</h1>
+    <p class="muted">{{ req.microcredential.title }} → {{ req.course.code }} {{ req.course.title }}</p>
+  </div>
+  <div class="actions">
+    {% if is_owner and req.can_student_change %}
+      <a href="{% url 'equivalency:update' req.pk %}" class="btn btn-secondary">Edit</a>
+      <a href="{% url 'equivalency:delete' req.pk %}" class="btn btn-ghost link-danger">Delete</a>
+    {% endif %}
+    {% if can_start_review %}
+      <form method="post" action="{% url 'equivalency:start_review' req.pk %}" class="inline-form">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary">Start review</button>
+      </form>
+    {% endif %}
+    {% if is_reviewer %}
+      <a href="{% url 'equivalency:mapping_create' req.pk %}" class="btn btn-secondary">Add mapping</a>
+      <a href="{% url 'equivalency:decide' req.pk %}" class="btn btn-primary">Record decision</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if req.is_decided %}
+  <div class="card decision decision-{{ req.status|lower }}">
+    <h3>Decision: {{ req.get_status_display }}</h3>
+    <p class="prose">{{ req.decision_remarks }}</p>
+    {% if req.recommendation %}<p><strong>Recommendation:</strong> <span class="prose">{{ req.recommendation }}</span></p>{% endif %}
+    <p class="muted small">Decided by {{ req.evaluator.get_full_name|default:req.evaluator.username|default:"an evaluator" }} on {{ req.decided_at|date:"F j, Y g:i A" }}</p>
+  </div>
+{% endif %}
+
+<section class="grid grid-2">
+  <div class="card">
+    <h3>Request</h3>
+    <dl class="details">
+      <div><dt>Student</dt><dd>{{ req.student.get_full_name|default:req.student.username }}{% if req.student.student_number %} ({{ req.student.student_number }}){% endif %}</dd></div>
+      <div><dt>Program</dt><dd>{{ req.course.program.code }}</dd></div>
+      <div><dt>Submitted</dt><dd>{{ req.submitted_at|date:"M j, Y g:i A" }}</dd></div>
+      <div><dt>Evaluator</dt><dd>{{ req.evaluator.get_full_name|default:req.evaluator.username|default:"Not yet assigned" }}</dd></div>
+    </dl>
+    <h4>Justification</h4>
+    <p class="prose">{{ req.justification }}</p>
+  </div>
+  <div class="card">
+    <h3>Microcredential</h3>
+    <dl class="details">
+      <div><dt>Title</dt><dd><a href="{{ req.microcredential.get_absolute_url }}">{{ req.microcredential.title }}</a></dd></div>
+      <div><dt>Issuer</dt><dd>{{ req.microcredential.issuer.name }}</dd></div>
+      <div><dt>Completed</dt><dd>{{ req.microcredential.completion_date|date:"M j, Y" }}</dd></div>
+      <div><dt>Evidence</dt><dd><a href="{% url 'microcredentials:evidence' req.microcredential.pk %}">{{ req.microcredential.evidence_filename }}</a></dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="grid grid-2">
+  <div class="card">
+    <h3>Microcredential learning outcomes</h3>
+    <ol class="outcome-list">
+      {% for outcome in credential_outcomes %}<li>{{ outcome.description }}</li>{% endfor %}
+    </ol>
+  </div>
+  <div class="card">
+    <h3>Course learning outcomes ({{ req.course.code }})</h3>
+    <ul class="outcome-list plain">
+      {% for row in coverage %}
+        <li><strong>{{ row.outcome.code }}</strong> {{ row.outcome.description }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+
+<div class="card table-card">
+  <div class="section-head pad">
+    <h3>Outcome mappings and coverage</h3>
+    {% if is_reviewer %}<a href="{% url 'equivalency:mapping_create' req.pk %}" class="btn btn-secondary">Add mapping</a>{% endif %}
+  </div>
+  <table class="table">
+    <thead><tr><th style="width:110px">Course outcome</th><th>Mapped microcredential outcomes</th><th style="width:120px">Coverage</th></tr></thead>
+    <tbody>
+      {% for row in coverage %}
+        <tr>
+          <td><strong>{{ row.outcome.code }}</strong></td>
+          <td>
+            {% for mapping in row.mappings %}
+              <div class="mapping">
+                <span class="level level-{{ mapping.level|lower }}">{{ mapping.get_level_display }}</span>
+                {{ mapping.credential_outcome.description }}
+                {% if mapping.remarks %}<div class="muted small">{{ mapping.remarks }}</div>{% endif %}
+                {% if is_reviewer %}
+                  <div class="small">
+                    <a href="{% url 'equivalency:mapping_update' mapping.pk %}">Edit</a>
+                    <form method="post" action="{% url 'equivalency:mapping_delete' mapping.pk %}" class="inline-form" onsubmit="return confirm('Remove this mapping?');">
+                      {% csrf_token %}<button type="submit" class="link-button link-danger">Remove</button>
+                    </form>
+                  </div>
+                {% endif %}
+              </div>
+            {% empty %}
+              <span class="muted">No mapping yet</span>
+              {% if is_reviewer %} · <a href="{% url 'equivalency:mapping_create' req.pk %}?course_outcome={{ row.outcome.pk }}">Map</a>{% endif %}
+            {% endfor %}
+          </td>
+          <td>{% if row.covered %}<span class="tag tag-ok">Covered</span>{% else %}<span class="tag">Not covered</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h3>History</h3>
+  <ul class="timeline">
+    {% for activity in activities %}
+      <li>
+        <strong>{{ activity.get_action_display }}</strong>
+        {% if activity.to_status %}<span class="muted">→ {{ activity.get_to_status_display }}</span>{% endif %}
+        <div class="muted small">{{ activity.created_at|date:"M j, Y g:i A" }} · {{ activity.actor.get_full_name|default:activity.actor.username|default:"System" }}</div>
+        {% if activity.details %}<div class="small">{{ activity.details }}</div>{% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}
