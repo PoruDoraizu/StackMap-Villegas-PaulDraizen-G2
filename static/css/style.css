@@ -124,12 +124,13 @@ h3 { font-size: 1.05rem; }
 .field { margin-bottom: 16px; }
 .field label { display: block; font-weight: 600; margin-bottom: 6px; font-size: .9rem; }
 .field input[type=text], .field input[type=email], .field input[type=password],
-.field input[type=tel], .field input[type=file], .field select,
+.field input[type=tel], .field input[type=file], .field input[type=number],
+.field input[type=date], .field input[type=url], .field select, .field textarea,
 .filters input, .filters select {
   width: 100%; padding: 9px 12px; font: inherit; color: var(--text);
   border: 1px solid var(--border); border-radius: 8px; background: #fff;
 }
-.field input:focus, .field select:focus, .filters input:focus, .filters select:focus {
+.field input:focus, .field select:focus, .field textarea:focus, .filters input:focus, .filters select:focus {
   outline: 2px solid var(--primary-soft); border-color: var(--primary);
 }
 .field.has-error input, .field.has-error select { border-color: var(--danger); }
@@ -178,6 +179,25 @@ h3 { font-size: 1.05rem; }
 .table tr:last-child td { border-bottom: 0; }
 .table.compact td { padding: 8px 0; }
 .table td.right { text-align: right; }
+
+/* Pagination */
+.pagination { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 18px 0; }
+
+/* Detail pages */
+.section-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.section-head h2, .section-head h3 { margin: 0; }
+.prose { white-space: pre-line; }
+.table td.actions-cell { text-align: right; white-space: nowrap; }
+.table td.actions-cell a, .table td.actions-cell button { margin-left: 10px; }
+.link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--primary); cursor: pointer; }
+.link-danger, .link-danger:hover { color: var(--danger); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { background: #8f1b25; }
+.inline-form { display: inline; margin: 0; }
+.field textarea { min-height: 90px; resize: vertical; }
+.field.checkbox input { width: auto; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: .78rem; background: #eef0f4; color: var(--muted); }
+.tag-ok { background: var(--success-soft); color: var(--success); }
 
 @media (max-width: 860px) {
   .topbar { flex-wrap: wrap; height: auto; padding: 12px 16px; gap: 12px; }
