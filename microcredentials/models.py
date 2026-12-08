@@ -2,7 +2,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.files.storage import FileSystemStorage
+from django.core.files.storage import storages
 from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q
@@ -15,8 +15,9 @@ EVIDENCE_EXTENSIONS = ["pdf", "jpg", "jpeg", "png"]
 
 
 def private_storage():
-    """Evidence is kept outside MEDIA_ROOT so it is only reachable through a permission-checked view."""
-    return FileSystemStorage(location=settings.PRIVATE_MEDIA_ROOT)
+    """Evidence lives in the private "evidence" storage (a local folder outside MEDIA_ROOT,
+    or a private Supabase bucket), so it is only reachable through a permission-checked view."""
+    return storages["evidence"]
 
 
 def evidence_upload_path(instance, filename):
