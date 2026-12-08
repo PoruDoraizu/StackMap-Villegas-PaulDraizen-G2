@@ -137,26 +137,63 @@ A superuser created with `createsuperuser` is automatically an Administrator.
 
 ## Tests
 
-```bash
-python manage.py test
-```
+The tests use Django's test runner. They create their own empty test database, so they never
+touch your real data, and uploaded test files go to temporary folders that are deleted afterwards.
 
-With Supabase, Django creates a temporary `test_postgres` database for the run. Supabase's
-connection pooler can keep it open, so add `--keepdb` to reuse it instead of recreating it:
+1. Activate the virtual environment and make sure `.env` exists (see [Setup](#setup)).
+2. Run every test:
+
+   ```bash
+   python manage.py test
+   ```
+
+   The run ends with `OK` when every test passes, or lists each `FAIL` / `ERROR` with the reason.
+
+3. Run one app, one file or one test while working on it:
+
+   ```bash
+   python manage.py test equivalency
+   python manage.py test equivalency.test_core_flow
+   python manage.py test microcredentials.tests.OwnershipTests.test_owner_downloads_evidence
+   ```
+
+**Using Supabase.** With the Supabase `DATABASE_URL`, Django creates a temporary `test_postgres`
+database there. A full run takes several minutes over the network, and the connection pooler can
+keep that database open after the run, so add `--keepdb` to reuse it instead of recreating it:
 
 ```bash
 python manage.py test --keepdb
 ```
 
-75 automated tests cover the account feature, catalog management, microcredential CRUD and
-validation, the request workflow and its business rules, access control for every role, and
-the dashboards.
+**Faster local run.** To test without the network, point `DATABASE_URL` at SQLite for that one
+command (the value set in the shell takes priority over `.env`):
+
+```bash
+# Windows PowerShell
+$env:DATABASE_URL="sqlite:///test.sqlite3"; python manage.py test; Remove-Item Env:DATABASE_URL
+# macOS / Linux / Git Bash
+DATABASE_URL=sqlite:///test.sqlite3 python manage.py test
+```
+
+### What the tests cover
+
+| File | Covers |
+|---|---|
+| `accounts/tests.py` | registration and password rules, login by username or email, logout, role dashboards, profile edit, replacing and clearing profile photos |
+| `catalog/tests.py` | program, course, outcome and issuer CRUD, duplicate codes, delete protection, admin-only access, database constraints |
+| `microcredentials/tests.py` | registering with outcomes and evidence, date, URL, size and file-content validation, duplicate outcomes, ownership, evidence download, old files removed on replace or delete |
+| `equivalency/tests.py` | submitting, editing and deleting requests, one active request per course, review, mapping, coverage rule, decisions, list filters, database constraints |
+| `equivalency/test_core_flow.py` | the whole workflow end to end: register credential → request → review → map → approve → student sees the decision |
+| `stackmap/test_access.py` | every URL: login required, other roles get 403, another student's records get 404, POST-only actions, CSRF |
+| `stackmap/tests.py` | custom 404, 500, 400 and CSRF pages, security headers and cookies |
 
 ## Branching
 
-- `main`: stable code only
+- `main`: stable code only, updated from `develop` through a pull request
 - `develop`: integration branch
-- `feature/<name>`: one branch per feature, merged into `develop` through pull requests
+- `feature/<name>`: new features (Project Development 1 and 2)
+- `fix/<issue>`, `hardening/<area>`, `test/<area>`: fixes, security and validation hardening, and
+  tests (Project Development 3), each branched from `develop` and merged back through a pull request
 
 ## Project structure
 
@@ -165,8 +202,8 @@ accounts/            custom User model, roles, registration, login, dashboards, 
 catalog/             programs, courses, course learning outcomes, credential issuers
 microcredentials/    student microcredentials, learning outcomes, private evidence files
 equivalency/         equivalency requests, outcome mappings, decisions, activity history
-stackmap/            project settings and root URLs
-templates/           page templates for every app
+stackmap/            settings, root URLs, file cleanup, upload validators, error-page and access tests
+templates/           page templates for every app, plus custom 400/403/404/500 pages
 static/css/          stylesheet
 docs/                project development reports
 ```
