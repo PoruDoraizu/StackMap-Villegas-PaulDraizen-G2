@@ -10,7 +10,7 @@
 </div>
 
 <section class="grid grid-4">
-  <div class="stat card"><span class="stat-label">Microcredentials registered</span><span class="stat-value">0</span></div>
+  <div class="stat card"><span class="stat-label">Microcredentials registered</span><span class="stat-value">{{ credential_count }}</span></div>
   <div class="stat card"><span class="stat-label">Requests submitted</span><span class="stat-value">0</span></div>
   <div class="stat card"><span class="stat-label">Under review</span><span class="stat-value">0</span></div>
   <div class="stat card"><span class="stat-label">Decisions received</span><span class="stat-value">0</span></div>
@@ -24,7 +24,7 @@
       <li class="{% if user.contact_number and user.profile_photo %}done{% endif %}">
         Complete your <a href="{% url 'accounts:profile_edit' %}">profile</a> (contact number and photo)
       </li>
-      <li>Register a microcredential with its issuer, completion date, evidence and learning outcomes</li>
+      <li class="{% if credential_count %}done{% endif %}"><a href="{% url 'microcredentials:create' %}">Register a microcredential</a> with its issuer, completion date, evidence and learning outcomes</li>
       <li>Submit an equivalency request for an eligible course</li>
       <li>Track the status of your request until an evaluator records a decision</li>
     </ol>
@@ -34,7 +34,8 @@
     <ul class="linklist">
       <li><a href="{% url 'accounts:profile' %}">View my profile</a></li>
       <li><a href="{% url 'accounts:password_change' %}">Change my password</a></li>
-      <li><span class="soon">Register a microcredential</span> <small class="muted">coming in a later phase</small></li>
+      <li><a href="{% url 'microcredentials:create' %}">Register a microcredential</a></li>
+      <li><a href="{% url 'microcredentials:list' %}">My microcredentials</a></li>
       <li><span class="soon">My equivalency requests</span> <small class="muted">coming in a later phase</small></li>
     </ul>
   </div>

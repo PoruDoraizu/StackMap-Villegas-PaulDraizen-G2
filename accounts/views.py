@@ -66,7 +66,8 @@ def dashboard(request):
 @never_cache
 @role_required(User.Role.STUDENT)
 def student_dashboard(request):
-    return render(request, "dashboards/student.html")
+    context = {"credential_count": request.user.microcredentials.count()}
+    return render(request, "dashboards/student.html", context)
 
 
 @never_cache
