@@ -141,6 +141,13 @@ A superuser created with `createsuperuser` is automatically an Administrator.
 python manage.py test
 ```
 
+With Supabase, Django creates a temporary `test_postgres` database for the run. Supabase's
+connection pooler can keep it open, so add `--keepdb` to reuse it instead of recreating it:
+
+```bash
+python manage.py test --keepdb
+```
+
 75 automated tests cover the account feature, catalog management, microcredential CRUD and
 validation, the request workflow and its business rules, access control for every role, and
 the dashboards.
