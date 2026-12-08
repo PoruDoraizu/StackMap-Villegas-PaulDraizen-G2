@@ -30,7 +30,7 @@
     <h3>Decision: {{ req.get_status_display }}</h3>
     <p class="prose">{{ req.decision_remarks }}</p>
     {% if req.recommendation %}<p><strong>Recommendation:</strong> <span class="prose">{{ req.recommendation }}</span></p>{% endif %}
-    <p class="muted small">Decided by {{ req.evaluator.get_full_name|default:req.evaluator.username|default:"an evaluator" }} on {{ req.decided_at|date:"F j, Y g:i A" }}</p>
+    <p class="muted small">Decided by {{ req.evaluator|default:"an evaluator" }} on {{ req.decided_at|date:"F j, Y g:i A" }}</p>
   </div>
 {% endif %}
 
@@ -41,7 +41,7 @@
       <div><dt>Student</dt><dd>{{ req.student.get_full_name|default:req.student.username }}{% if req.student.student_number %} ({{ req.student.student_number }}){% endif %}</dd></div>
       <div><dt>Program</dt><dd>{{ req.course.program.code }}</dd></div>
       <div><dt>Submitted</dt><dd>{{ req.submitted_at|date:"M j, Y g:i A" }}</dd></div>
-      <div><dt>Evaluator</dt><dd>{{ req.evaluator.get_full_name|default:req.evaluator.username|default:"Not yet assigned" }}</dd></div>
+      <div><dt>Evaluator</dt><dd>{{ req.evaluator|default:"Not yet assigned" }}</dd></div>
     </dl>
     <h4>Justification</h4>
     <p class="prose">{{ req.justification }}</p>
@@ -119,7 +119,7 @@
       <li>
         <strong>{{ activity.get_action_display }}</strong>
         {% if activity.to_status %}<span class="muted">→ {{ activity.get_to_status_display }}</span>{% endif %}
-        <div class="muted small">{{ activity.created_at|date:"M j, Y g:i A" }} · {{ activity.actor.get_full_name|default:activity.actor.username|default:"System" }}</div>
+        <div class="muted small">{{ activity.created_at|date:"M j, Y g:i A" }} · {{ activity.actor|default:"System" }}</div>
         {% if activity.details %}<div class="small">{{ activity.details }}</div>{% endif %}
       </li>
     {% endfor %}

@@ -37,7 +37,7 @@
       {% for activity in recent_activity %}
         <li>
           <a href="{{ activity.request.get_absolute_url }}">{{ activity.request.reference }}</a> · {{ activity.get_action_display }}
-          <div class="muted small">{{ activity.created_at|date:"M j, g:i A" }} · {{ activity.actor.get_full_name|default:activity.actor.username|default:"System" }}</div>
+          <div class="muted small">{{ activity.created_at|date:"M j, g:i A" }} · {{ activity.actor|default:"System" }}</div>
         </li>
       {% empty %}
         <li class="muted">No activity yet.</li>
