@@ -91,7 +91,7 @@ class ProgramListView(AdminOnlyMixin, ListView):
     paginate_by = 20
 
     def get_queryset(self):
-        qs = Program.objects.annotate(course_count=Count("courses"))
+        qs = Program.objects.annotate(course_count=Count("courses")).order_by("code", "pk")
         q = self.request.GET.get("q", "").strip()
         if q:
             qs = qs.filter(Q(code__icontains=q) | Q(name__icontains=q))
@@ -129,7 +129,11 @@ class CourseListView(AdminOnlyMixin, ListView):
     paginate_by = 20
 
     def get_queryset(self):
-        qs = Course.objects.select_related("program").annotate(outcome_count=Count("outcomes"))
+        qs = (
+            Course.objects.select_related("program")
+            .annotate(outcome_count=Count("outcomes"))
+            .order_by("program__code", "code", "pk")
+        )
         q = self.request.GET.get("q", "").strip()
         program = self.request.GET.get("program", "")
         if q:
