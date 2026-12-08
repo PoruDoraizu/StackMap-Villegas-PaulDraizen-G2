@@ -159,8 +159,9 @@ class OwnershipTests(MicrocredentialTestCase):
             self.assertEqual(self.client.get(url).status_code, 404, name)
         for name in ("update", "delete"):
             url = reverse(f"microcredentials:{name}", args=[self.credential.pk])
-            self.assertEqual(self.client.get(url).status_code, 403, name)
-            self.assertEqual(self.client.post(url).status_code, 403, name)
+            # 404, not 403: another student's record looks the same as a missing one.
+            self.assertEqual(self.client.get(url).status_code, 404, name)
+            self.assertEqual(self.client.post(url).status_code, 404, name)
         self.assertTrue(Microcredential.objects.filter(pk=self.credential.pk).exists())
 
     def test_evaluators_and_admins_can_view_all_but_not_edit(self):
