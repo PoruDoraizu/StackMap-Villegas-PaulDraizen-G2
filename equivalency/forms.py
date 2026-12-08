@@ -6,6 +6,7 @@ from catalog.models import Course
 from .models import EquivalencyRequest, OutcomeMapping
 
 Status = EquivalencyRequest.Status
+DUPLICATE_MAPPING = "These two outcomes are already mapped. Edit the existing mapping instead."
 
 
 def requestable_courses():
@@ -91,7 +92,7 @@ class OutcomeMappingForm(forms.ModelForm):
                 course_outcome=course_outcome,
             ).exclude(pk=self.instance.pk)
             if duplicate.exists():
-                raise forms.ValidationError("These two outcomes are already mapped. Edit the existing mapping instead.")
+                raise forms.ValidationError(DUPLICATE_MAPPING)
         return cleaned
 
 

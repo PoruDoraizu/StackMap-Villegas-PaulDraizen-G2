@@ -1,4 +1,5 @@
 from django.contrib import messages
+from django.db import IntegrityError, transaction
 from django.db.models import Count, ProtectedError, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
@@ -39,7 +40,17 @@ class FormPageMixin:
         return self.page_title
 
     def form_valid(self, form):
-        response = super().form_valid(form)
+        # The forms check for duplicate codes and names, but two admins saving at the same
+        # moment can both pass that check; the database constraint then rejects the second.
+        adding = form.instance._state.adding
+        try:
+            with transaction.atomic():
+                response = super().form_valid(form)
+        except IntegrityError:
+            if adding:  # the insert was rolled back, so the form is still for a new record
+                form.instance.pk, form.instance._state.adding, self.object = None, True, None
+            form.add_error(None, "Another record with the same code or name was saved just now. Please check and try again.")
+            return self.form_invalid(form)
         messages.success(self.request, f"{self.object} was {self.success_verb}.")
         return response
 

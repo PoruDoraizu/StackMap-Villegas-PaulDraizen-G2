@@ -45,7 +45,7 @@ class Microcredential(models.Model):
         validators=[FileExtensionValidator(EVIDENCE_EXTENSIONS)],
         help_text="Certificate or badge as PDF, JPG or PNG, up to 5 MB.",
     )
-    description = models.TextField(blank=True)
+    description = models.TextField(blank=True, max_length=2000)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -87,7 +87,7 @@ class CredentialOutcome(models.Model):
     """A learning outcome stated by the microcredential's issuer."""
 
     microcredential = models.ForeignKey(Microcredential, on_delete=models.CASCADE, related_name="outcomes")
-    description = models.TextField("learning outcome")
+    description = models.TextField("learning outcome", max_length=500)
 
     class Meta:
         ordering = ["id"]

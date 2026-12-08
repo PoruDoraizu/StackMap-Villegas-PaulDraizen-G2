@@ -29,6 +29,7 @@ class EquivalencyRequest(models.Model):
     )
     course = models.ForeignKey(Course, on_delete=models.PROTECT, related_name="equivalency_requests")
     justification = models.TextField(
+        max_length=2000,
         help_text="Explain why this microcredential covers what the course teaches."
     )
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.SUBMITTED, db_index=True)
@@ -39,8 +40,8 @@ class EquivalencyRequest(models.Model):
         blank=True,
         related_name="assigned_requests",
     )
-    decision_remarks = models.TextField(blank=True)
-    recommendation = models.TextField(blank=True)
+    decision_remarks = models.TextField(blank=True, max_length=2000)
+    recommendation = models.TextField(blank=True, max_length=1000)
     submitted_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     review_started_at = models.DateTimeField(null=True, blank=True)
@@ -127,7 +128,7 @@ class OutcomeMapping(models.Model):
     )
     course_outcome = models.ForeignKey(CourseOutcome, on_delete=models.PROTECT, related_name="mappings")
     level = models.CharField("level of correspondence", max_length=10, choices=Level.choices)
-    remarks = models.TextField(blank=True)
+    remarks = models.TextField(blank=True, max_length=1000)
     mapped_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="outcome_mappings"
     )

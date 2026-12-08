@@ -6,7 +6,7 @@ from unittest import mock
 from django.core.files.storage import FileSystemStorage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 
 from accounts.models import User
@@ -265,3 +265,36 @@ class UpdateDeleteTests(MicrocredentialTestCase):
     def test_student_dashboard_counts_credentials(self):
         response = self.client.get(reverse("accounts:student_dashboard"))
         self.assertEqual(response.context["credential_count"], 1)
+
+
+class InputHardeningTests(MicrocredentialTestCase):
+    url = reverse_lazy("microcredentials:create")
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.student)
+
+    def test_renamed_file_with_wrong_content_is_rejected(self):
+        fake = self.evidence("certificate.pdf", content=b"MZ\x90\x00 not really a pdf")
+        response = self.client.post(self.url, {**self.form_data(), "evidence": fake})
+        self.assertIn("does not match", str(response.context["form"].errors["evidence"]))
+        self.assertFalse(Microcredential.objects.exists())
+
+    def test_real_png_is_accepted(self):
+        png = SimpleUploadedFile("badge.png", b"\x89PNG\r\n\x1a\n" + b"0" * 32, content_type="image/png")
+        response = self.client.post(self.url, {**self.form_data(), "evidence": png})
+        self.assertEqual(response.status_code, 302)
+
+    def test_duplicate_outcomes_are_rejected(self):
+        data = self.form_data(outcomes=("Configure VLANs", "  configure   vlans "))
+        response = self.client.post(self.url, {**data, "evidence": self.evidence()})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("more than once", str(response.context["formset"].errors))
+        self.assertFalse(Microcredential.objects.exists())
+
+    def test_overlong_text_is_rejected(self):
+        data = self.form_data(description="x" * 2001, outcomes=("y" * 501,))
+        response = self.client.post(self.url, {**data, "evidence": self.evidence()})
+        self.assertIn("description", response.context["form"].errors)
+        self.assertIn("description", response.context["formset"].forms[0].errors)
+        self.assertFalse(Microcredential.objects.exists())

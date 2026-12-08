@@ -2,6 +2,7 @@ from django import forms
 from django.db.models import Q
 
 from catalog.models import CredentialIssuer
+from stackmap.validators import validate_file_content
 
 from .models import CredentialOutcome, Microcredential
 
@@ -43,6 +44,8 @@ class MicrocredentialForm(forms.ModelForm):
         evidence = self.cleaned_data.get("evidence")
         if evidence and hasattr(evidence, "size") and evidence.size > MAX_EVIDENCE_MB * 1024 * 1024:
             raise forms.ValidationError(f"The evidence file must be {MAX_EVIDENCE_MB} MB or smaller.")
+        if evidence and hasattr(evidence, "content_type"):  # a new upload, not the stored file
+            validate_file_content(evidence)
         return evidence
 
 
@@ -58,6 +61,19 @@ class BaseCredentialOutcomeFormSet(forms.BaseInlineFormSet):
         "too_few_forms": "Add at least one learning outcome.",
         "too_many_forms": "You can list at most %(num)d learning outcomes.",
     }
+
+    def clean(self):
+        super().clean()
+        seen = set()
+        for form in self.forms:
+            if not hasattr(form, "cleaned_data") or form.cleaned_data.get("DELETE"):
+                continue
+            text = " ".join((form.cleaned_data.get("description") or "").split()).casefold()
+            if not text:
+                continue
+            if text in seen:
+                form.add_error("description", "This learning outcome is listed more than once.")
+            seen.add(text)
 
 
 CredentialOutcomeFormSet = forms.inlineformset_factory(
