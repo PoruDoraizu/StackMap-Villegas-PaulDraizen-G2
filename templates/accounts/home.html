@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Welcome{% endblock %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">Microcredential equivalency review</p>
+  <h1>Map what students already learned to the courses they need.</h1>
+  <p class="lead">
+    Students register earned microcredentials and request academic recognition.
+    Academic evaluators compare credential learning outcomes with course learning outcomes
+    and record their decisions, with a full history kept for every request.
+  </p>
+  <div class="actions">
+    <a href="{% url 'accounts:register' %}" class="btn btn-primary btn-lg">Create a student account</a>
+    <a href="{% url 'accounts:login' %}" class="btn btn-secondary btn-lg">Log in</a>
+  </div>
+</section>
+
+<section class="grid grid-3 roles">
+  <div class="card">
+    <h3>Students</h3>
+    <p>Register microcredentials, upload evidence, and track the status of equivalency requests.</p>
+  </div>
+  <div class="card">
+    <h3>Academic evaluators</h3>
+    <p>Map credential outcomes to course outcomes, record remarks, and make equivalency decisions.</p>
+  </div>
+  <div class="card">
+    <h3>Administrators</h3>
+    <p>Maintain programs, courses, learning outcomes, credential issuers, and user accounts.</p>
+  </div>
+</section>
+{% endblock %}

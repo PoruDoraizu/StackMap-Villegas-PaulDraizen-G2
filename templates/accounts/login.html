@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block content %}
+<div class="auth-card card">
+  <h1>Log in</h1>
+  <p class="muted">Sign in with your username or email address.</p>
+
+  {% include "includes/form_errors.html" %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "includes/field.html" with field=form.username %}
+    {% include "includes/field.html" with field=form.password %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit" class="btn btn-primary btn-block">Log in</button>
+  </form>
+
+  <p class="auth-switch">No account yet? <a href="{% url 'accounts:register' %}">Create a student account</a></p>
+</div>
+{% endblock %}
