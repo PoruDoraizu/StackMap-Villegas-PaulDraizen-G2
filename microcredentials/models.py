@@ -2,6 +2,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.files.storage import FileSystemStorage
 from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
 from django.db import models
 from django.urls import reverse
@@ -10,6 +11,11 @@ from django.utils import timezone
 from catalog.models import CredentialIssuer
 
 EVIDENCE_EXTENSIONS = ["pdf", "jpg", "jpeg", "png"]
+
+
+def private_storage():
+    """Evidence is kept outside MEDIA_ROOT so it is only reachable through a permission-checked view."""
+    return FileSystemStorage(location=settings.PRIVATE_MEDIA_ROOT)
 
 
 def evidence_upload_path(instance, filename):
@@ -35,6 +41,7 @@ class Microcredential(models.Model):
     verification_url = models.URLField(blank=True, help_text="Public link where the credential can be verified.")
     evidence = models.FileField(
         upload_to=evidence_upload_path,
+        storage=private_storage,
         validators=[FileExtensionValidator(EVIDENCE_EXTENSIONS)],
         help_text="Certificate or badge as PDF, JPG or PNG, up to 5 MB.",
     )
