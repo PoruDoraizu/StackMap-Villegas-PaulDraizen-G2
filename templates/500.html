@@ -1,0 +1,8 @@
+{% extends "errors/standalone.html" %}
+{% block title %}Something went wrong{% endblock %}
+{% block content %}
+  <p class="eyebrow">Error 500</p>
+  <h1>Something went wrong</h1>
+  <p class="muted">An unexpected error occurred on our side and has been logged. Your data has not been changed. Please try again in a moment.</p>
+  <a href="/dashboard/" class="btn btn-primary">Back to my dashboard</a>
+{% endblock %}

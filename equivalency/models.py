@@ -29,6 +29,7 @@ class EquivalencyRequest(models.Model):
     )
     course = models.ForeignKey(Course, on_delete=models.PROTECT, related_name="equivalency_requests")
     justification = models.TextField(
+        max_length=2000,
         help_text="Explain why this microcredential covers what the course teaches."
     )
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.SUBMITTED, db_index=True)
@@ -39,8 +40,8 @@ class EquivalencyRequest(models.Model):
         blank=True,
         related_name="assigned_requests",
     )
-    decision_remarks = models.TextField(blank=True)
-    recommendation = models.TextField(blank=True)
+    decision_remarks = models.TextField(blank=True, max_length=2000)
+    recommendation = models.TextField(blank=True, max_length=1000)
     submitted_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     review_started_at = models.DateTimeField(null=True, blank=True)
@@ -54,7 +55,19 @@ class EquivalencyRequest(models.Model):
                 fields=["student", "course"],
                 condition=Q(status__in=["SUBMITTED", "UNDER_REVIEW", "APPROVED"]),
                 name="one_active_request_per_course",
-            )
+            ),
+            # Every status after SUBMITTED has passed through review.
+            models.CheckConstraint(
+                condition=Q(status="SUBMITTED") | Q(review_started_at__isnull=False),
+                name="reviewed_requests_have_review_start",
+            ),
+            # Approved and denied requests carry a decision date and remarks; open ones do not.
+            models.CheckConstraint(
+                condition=(
+                    Q(status__in=["APPROVED", "DENIED"], decided_at__isnull=False) & ~Q(decision_remarks="")
+                ) | Q(status__in=["SUBMITTED", "UNDER_REVIEW"], decided_at__isnull=True),
+                name="decision_fields_match_status",
+            ),
         ]
 
     def __str__(self):
@@ -127,7 +140,7 @@ class OutcomeMapping(models.Model):
     )
     course_outcome = models.ForeignKey(CourseOutcome, on_delete=models.PROTECT, related_name="mappings")
     level = models.CharField("level of correspondence", max_length=10, choices=Level.choices)
-    remarks = models.TextField(blank=True)
+    remarks = models.TextField(blank=True, max_length=1000)
     mapped_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="outcome_mappings"
     )

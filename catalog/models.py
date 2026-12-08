@@ -1,5 +1,6 @@
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models import Q
 
 
 class TimeStampedModel(models.Model):
@@ -15,7 +16,7 @@ class Program(TimeStampedModel):
 
     code = models.CharField(max_length=20, unique=True, help_text="Short code, e.g. BSIT.")
     name = models.CharField(max_length=200)
-    description = models.TextField(blank=True)
+    description = models.TextField(blank=True, max_length=1000)
     is_active = models.BooleanField("active", default=True)
 
     class Meta:
@@ -34,7 +35,7 @@ class Course(TimeStampedModel):
     units = models.PositiveSmallIntegerField(
         default=3, validators=[MinValueValidator(1), MaxValueValidator(6)]
     )
-    description = models.TextField(blank=True)
+    description = models.TextField(blank=True, max_length=1000)
     accepts_equivalency = models.BooleanField(
         "open for equivalency requests",
         default=True,
@@ -45,7 +46,12 @@ class Course(TimeStampedModel):
     class Meta:
         ordering = ["program__code", "code"]
         constraints = [
-            models.UniqueConstraint(fields=["program", "code"], name="unique_course_code_per_program")
+            models.UniqueConstraint(fields=["program", "code"], name="unique_course_code_per_program"),
+            models.CheckConstraint(
+                condition=Q(units__gte=1, units__lte=6),
+                name="course_units_1_to_6",
+                violation_error_message="A course has between 1 and 6 units.",
+            ),
         ]
 
     def __str__(self):
@@ -61,7 +67,7 @@ class CourseOutcome(TimeStampedModel):
 
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="outcomes")
     code = models.CharField(max_length=10, help_text="e.g. CLO1")
-    description = models.TextField()
+    description = models.TextField(max_length=500)
 
     class Meta:
         ordering = ["course", "code"]
@@ -86,7 +92,7 @@ class CredentialIssuer(TimeStampedModel):
     name = models.CharField(max_length=200, unique=True)
     issuer_type = models.CharField("type", max_length=20, choices=IssuerType.choices)
     website = models.URLField(blank=True)
-    description = models.TextField(blank=True)
+    description = models.TextField(blank=True, max_length=1000)
     is_active = models.BooleanField("active", default=True)
 
     class Meta:

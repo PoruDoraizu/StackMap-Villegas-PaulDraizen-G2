@@ -5,8 +5,9 @@ from unittest import mock
 
 from django.core.files.storage import FileSystemStorage
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError, transaction
 from django.test import TestCase
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 
 from accounts.models import User
@@ -158,8 +159,9 @@ class OwnershipTests(MicrocredentialTestCase):
             self.assertEqual(self.client.get(url).status_code, 404, name)
         for name in ("update", "delete"):
             url = reverse(f"microcredentials:{name}", args=[self.credential.pk])
-            self.assertEqual(self.client.get(url).status_code, 403, name)
-            self.assertEqual(self.client.post(url).status_code, 403, name)
+            # 404, not 403: another student's record looks the same as a missing one.
+            self.assertEqual(self.client.get(url).status_code, 404, name)
+            self.assertEqual(self.client.post(url).status_code, 404, name)
         self.assertTrue(Microcredential.objects.filter(pk=self.credential.pk).exists())
 
     def test_evaluators_and_admins_can_view_all_but_not_edit(self):
@@ -217,13 +219,97 @@ class UpdateDeleteTests(MicrocredentialTestCase):
 
     def test_delete_removes_record_and_file(self):
         name = self.credential.evidence.name
-        response = self.client.post(reverse("microcredentials:delete", args=[self.credential.pk]), follow=True)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse("microcredentials:delete", args=[self.credential.pk]), follow=True)
         self.assertRedirects(response, reverse("microcredentials:list"))
         self.assertContains(response, "was deleted")
         self.assertFalse(Microcredential.objects.exists())
         self.assertFalse(CredentialOutcome.objects.exists())
         self.assertFalse(self.storage.exists(name))
 
+    def update_data(self, **overrides):
+        outcome = self.credential.outcomes.get()
+        data = self.form_data(outcomes=())
+        data.update({
+            "outcomes-TOTAL_FORMS": "1", "outcomes-INITIAL_FORMS": "1",
+            "outcomes-0-id": outcome.pk, "outcomes-0-description": outcome.description,
+        })
+        data.update(overrides)
+        return data
+
+    def test_replacing_evidence_deletes_old_file(self):
+        old_name = self.credential.evidence.name
+        url = reverse("microcredentials:update", args=[self.credential.pk])
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(url, self.update_data(evidence=self.evidence("renewed.pdf")))
+        self.assertEqual(response.status_code, 302)
+        self.credential.refresh_from_db()
+        self.assertNotEqual(self.credential.evidence.name, old_name)
+        self.assertTrue(self.storage.exists(self.credential.evidence.name))
+        self.assertFalse(self.storage.exists(old_name))
+
+    def test_invalid_update_keeps_existing_file(self):
+        old_name = self.credential.evidence.name
+        url = reverse("microcredentials:update", args=[self.credential.pk])
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(url, self.update_data(title="", evidence=self.evidence("renewed.pdf")))
+        self.assertEqual(response.status_code, 200)
+        self.credential.refresh_from_db()
+        self.assertEqual(self.credential.evidence.name, old_name)
+        self.assertTrue(self.storage.exists(old_name))
+
+    def test_deleting_student_account_removes_evidence(self):
+        name = self.credential.evidence.name
+        with self.captureOnCommitCallbacks(execute=True):
+            self.student.delete()
+        self.assertFalse(self.storage.exists(name))
+
     def test_student_dashboard_counts_credentials(self):
         response = self.client.get(reverse("accounts:student_dashboard"))
         self.assertEqual(response.context["credential_count"], 1)
+
+
+class InputHardeningTests(MicrocredentialTestCase):
+    url = reverse_lazy("microcredentials:create")
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.student)
+
+    def test_renamed_file_with_wrong_content_is_rejected(self):
+        fake = self.evidence("certificate.pdf", content=b"MZ\x90\x00 not really a pdf")
+        response = self.client.post(self.url, {**self.form_data(), "evidence": fake})
+        self.assertIn("does not match", str(response.context["form"].errors["evidence"]))
+        self.assertFalse(Microcredential.objects.exists())
+
+    def test_real_png_is_accepted(self):
+        png = SimpleUploadedFile("badge.png", b"\x89PNG\r\n\x1a\n" + b"0" * 32, content_type="image/png")
+        response = self.client.post(self.url, {**self.form_data(), "evidence": png})
+        self.assertEqual(response.status_code, 302)
+
+    def test_duplicate_outcomes_are_rejected(self):
+        data = self.form_data(outcomes=("Configure VLANs", "  configure   vlans "))
+        response = self.client.post(self.url, {**data, "evidence": self.evidence()})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("more than once", str(response.context["formset"].errors))
+        self.assertFalse(Microcredential.objects.exists())
+
+    def test_overlong_text_is_rejected(self):
+        data = self.form_data(description="x" * 2001, outcomes=("y" * 501,))
+        response = self.client.post(self.url, {**data, "evidence": self.evidence()})
+        self.assertIn("description", response.context["form"].errors)
+        self.assertIn("description", response.context["formset"].forms[0].errors)
+        self.assertFalse(Microcredential.objects.exists())
+
+    def test_database_rejects_impossible_dates_and_hours(self):
+        bad = [
+            {"expiry_date": datetime.date(2026, 1, 1)},  # before the 2026-05-20 completion date
+            {"learning_hours": 0},
+            {"learning_hours": 2001},
+        ]
+        for fields in bad:
+            with self.subTest(**fields), self.assertRaises(IntegrityError), transaction.atomic():
+                Microcredential.objects.create(
+                    student=self.student, issuer=self.issuer, title="x",
+                    completion_date=datetime.date(2026, 5, 20), evidence="evidence/x.pdf", **fields,
+                )

@@ -1,6 +1,5 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, ProtectedError, Q
@@ -30,16 +29,19 @@ def get_visible_credential(user, pk):
 
 
 def get_own_credential(user, pk):
-    credential = get_object_or_404(Microcredential, pk=pk)
-    if credential.student_id != user.pk:
-        raise PermissionDenied("You can only change your own microcredentials.")
-    return credential
+    # Filtering by owner returns 404 for someone else's credential, the same answer as
+    # for an id that does not exist, so changing the id in the URL reveals nothing.
+    return get_object_or_404(Microcredential, pk=pk, student=user)
 
 
 @never_cache
 @login_required
 def credential_list(request):
-    qs = visible_credentials(request.user).annotate(outcome_count=Count("outcomes"))
+    qs = (
+        visible_credentials(request.user)
+        .annotate(outcome_count=Count("outcomes"))
+        .order_by("-completion_date", "title", "pk")
+    )
     q = request.GET.get("q", "").strip()
     issuer = request.GET.get("issuer", "")
     if q:
@@ -131,27 +133,24 @@ def credential_detail(request, pk):
 def credential_delete(request, pk):
     credential = get_own_credential(request.user, pk)
     if request.method == "POST":
-        title, evidence = credential.title, credential.evidence
+        title = credential.title
         try:
             credential.delete()
         except ProtectedError:
             messages.error(request, f"“{title}” cannot be deleted because it is used in an equivalency request.")
             return redirect(credential)
-        if evidence:
-            evidence.storage.delete(evidence.name)
+        # The evidence file is removed by stackmap.file_cleanup after the delete commits.
         messages.success(request, f"“{title}” was deleted.")
         return redirect("microcredentials:list")
     return render(request, "microcredentials/confirm_delete.html", {"credential": credential})
 
 
+@never_cache
 @login_required
 def credential_evidence(request, pk):
     """Serve the evidence file only to the owner, evaluators and admins."""
     credential = get_visible_credential(request.user, pk)
-    if not credential.evidence:
-        raise Http404("No evidence file.")
-    try:
-        handle = credential.evidence.open("rb")
-    except FileNotFoundError:
-        raise Http404("The evidence file is missing from storage.")
-    return FileResponse(handle, filename=credential.evidence_filename)
+    evidence = credential.evidence
+    if not evidence or not evidence.storage.exists(evidence.name):
+        raise Http404("The evidence file is missing.")
+    return FileResponse(evidence.open("rb"), filename=credential.evidence_filename)

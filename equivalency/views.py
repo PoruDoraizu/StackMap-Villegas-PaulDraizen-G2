@@ -13,7 +13,7 @@ from accounts.models import User
 from catalog.models import Course, Program
 
 from . import services
-from .forms import DecisionForm, EquivalencyRequestForm, OutcomeMappingForm
+from .forms import DUPLICATE_MAPPING, DecisionForm, EquivalencyRequestForm, OutcomeMappingForm
 from .models import EquivalencyRequest, OutcomeMapping
 
 Status = EquivalencyRequest.Status
@@ -36,10 +36,8 @@ def get_visible_request(user, pk):
 
 
 def get_own_changeable_request(request, pk):
-    req = get_object_or_404(EquivalencyRequest, pk=pk)
-    if req.student_id != request.user.pk:
-        raise PermissionDenied("You can only change your own requests.")
-    return req
+    # Another student's request answers 404, exactly like a request that does not exist.
+    return get_object_or_404(EquivalencyRequest, pk=pk, student=request.user)
 
 
 def get_reviewable_request(user, pk):
@@ -196,6 +194,16 @@ def start_review(request, pk):
     return redirect("equivalency:detail", pk=pk)
 
 
+def save_mapping_or_report(form, req, evaluator):
+    """Save the mapping; if another save created the same pair meanwhile, show it as a form error."""
+    try:
+        services.save_mapping(form, req, evaluator)
+    except IntegrityError:
+        form.add_error(None, DUPLICATE_MAPPING)
+        return False
+    return True
+
+
 @never_cache
 @role_required(User.Role.EVALUATOR)
 def mapping_create(request, pk):
@@ -204,8 +212,7 @@ def mapping_create(request, pk):
         "course_outcome": request.GET.get("course_outcome"),
     })
     if request.method == "POST":
-        if form.is_valid():
-            services.save_mapping(form, req, request.user)
+        if form.is_valid() and save_mapping_or_report(form, req, request.user):
             messages.success(request, "Outcome mapping added.")
             if "add_another" in request.POST:
                 return redirect("equivalency:mapping_create", pk=req.pk)
@@ -221,8 +228,7 @@ def mapping_update(request, pk):
     req = get_reviewable_request(request.user, mapping.request_id)
     form = OutcomeMappingForm(request.POST or None, instance=mapping, equivalency_request=req)
     if request.method == "POST":
-        if form.is_valid():
-            services.save_mapping(form, req, request.user)
+        if form.is_valid() and save_mapping_or_report(form, req, request.user):
             messages.success(request, "Outcome mapping updated.")
             return redirect(req)
         messages.error(request, "Please correct the errors below.")

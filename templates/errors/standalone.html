@@ -1,0 +1,21 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Error{% endblock %} · STACKMAP</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+  {# Used for errors Django renders without a request (500, 400, CSRF failure), so no user-specific content. #}
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>STACKMAP</a>
+  </header>
+  <main class="container">
+    <div class="card auth-card center">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+  <footer class="footer">STACKMAP · Microcredential-to-Course Learning Outcome Equivalency Review</footer>
+</body>
+</html>

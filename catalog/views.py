@@ -1,7 +1,9 @@
 from django.contrib import messages
+from django.db import IntegrityError, transaction
 from django.db.models import Count, ProtectedError, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
+from django.utils.functional import cached_property
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
 
 from accounts.mixins import RoleRequiredMixin
@@ -39,7 +41,17 @@ class FormPageMixin:
         return self.page_title
 
     def form_valid(self, form):
-        response = super().form_valid(form)
+        # The forms check for duplicate codes and names, but two admins saving at the same
+        # moment can both pass that check; the database constraint then rejects the second.
+        adding = form.instance._state.adding
+        try:
+            with transaction.atomic():
+                response = super().form_valid(form)
+        except IntegrityError:
+            if adding:  # the insert was rolled back, so the form is still for a new record
+                form.instance.pk, form.instance._state.adding, self.object = None, True, None
+            form.add_error(None, "Another record with the same code or name was saved just now. Please check and try again.")
+            return self.form_invalid(form)
         messages.success(self.request, f"{self.object} was {self.success_verb}.")
         return response
 
@@ -80,7 +92,7 @@ class ProgramListView(AdminOnlyMixin, ListView):
     paginate_by = 20
 
     def get_queryset(self):
-        qs = Program.objects.annotate(course_count=Count("courses"))
+        qs = Program.objects.annotate(course_count=Count("courses")).order_by("code", "pk")
         q = self.request.GET.get("q", "").strip()
         if q:
             qs = qs.filter(Q(code__icontains=q) | Q(name__icontains=q))
@@ -118,7 +130,11 @@ class CourseListView(AdminOnlyMixin, ListView):
     paginate_by = 20
 
     def get_queryset(self):
-        qs = Course.objects.select_related("program").annotate(outcome_count=Count("outcomes"))
+        qs = (
+            Course.objects.select_related("program")
+            .annotate(outcome_count=Count("outcomes"))
+            .order_by("program__code", "code", "pk")
+        )
         q = self.request.GET.get("q", "").strip()
         program = self.request.GET.get("program", "")
         if q:
@@ -184,9 +200,11 @@ class CourseOutcomeCreateView(AdminOnlyMixin, FormPageMixin, CreateView):
     form_class = CourseOutcomeForm
     success_verb = "added"
 
-    def dispatch(self, request, *args, **kwargs):
-        self.course = get_object_or_404(Course, pk=kwargs["course_pk"])
-        return super().dispatch(request, *args, **kwargs)
+    @cached_property
+    def course(self):
+        # Looked up on first use, after AdminOnlyMixin has checked login and role,
+        # so other users cannot probe which course ids exist.
+        return get_object_or_404(Course, pk=self.kwargs["course_pk"])
 
     def get_form_kwargs(self):
         return {**super().get_form_kwargs(), "course": self.course}

@@ -1,11 +1,14 @@
 from io import StringIO
+from unittest import mock
 
 from django.core.management import call_command
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import User
 
+from .forms import CourseOutcomeForm
 from .models import Course, CourseOutcome, CredentialIssuer, Program
 
 PASSWORD = "Str0ng-Passphrase!"
@@ -156,3 +159,31 @@ class CatalogCrudTests(TestCase):
         call_command("seed_catalog", stdout=StringIO())
         self.assertTrue(Course.objects.filter(code="IT 221", outcomes__code="CLO3").exists())
         self.assertGreaterEqual(CredentialIssuer.objects.count(), 5)
+
+
+class CatalogInputHardeningTests(TestCase):
+    def setUp(self):
+        self.client.force_login(make_user("admin", User.Role.ADMIN))
+        self.program = Program.objects.create(code="BSIT", name="BS Information Technology")
+        self.course = Course.objects.create(program=self.program, code="IT 221", title="Networking 1")
+
+    def test_simultaneous_duplicate_outcome_shows_error_not_500(self):
+        CourseOutcome.objects.create(course=self.course, code="CLO1", description="x")
+        # Simulate a second admin whose duplicate check ran before the first save.
+        with mock.patch.object(CourseOutcomeForm, "clean_code", lambda form: form.cleaned_data["code"].upper()):
+            response = self.client.post(reverse("catalog:outcome_create", args=[self.course.pk]),
+                                        {"code": "CLO1", "description": "y"})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("saved just now", str(response.context["form"].non_field_errors()))
+        self.assertEqual(self.course.outcomes.count(), 1)
+
+    def test_overlong_outcome_description_rejected(self):
+        response = self.client.post(reverse("catalog:outcome_create", args=[self.course.pk]),
+                                    {"code": "CLO1", "description": "x" * 501})
+        self.assertIn("description", response.context["form"].errors)
+        self.assertFalse(self.course.outcomes.exists())
+
+    def test_database_rejects_invalid_units(self):
+        for units in (0, 7):
+            with self.subTest(units=units), self.assertRaises(IntegrityError), transaction.atomic():
+                Course.objects.create(program=self.program, code=f"X {units}", title="x", units=units)
