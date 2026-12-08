@@ -102,6 +102,13 @@ A superuser created with `createsuperuser` is automatically an Administrator.
      `python -c "from django.core.management.utils import get_random_secret_key as k; print(k())"`
    - `DATABASE_URL`: your Supabase or PostgreSQL connection string
      (Supabase: *Connect → Session pooler*, then add `?sslmode=require`).
+   - Uploaded files (optional): to keep evidence and profile photos in **Supabase Storage**
+     instead of the local disk, create a private bucket `evidence` and a public bucket
+     `profile-photos` (Supabase: *Storage → New bucket*), create an S3 access key
+     (*Storage → Settings → S3 Access Keys*), and set `USE_SUPABASE_STORAGE=True` with the
+     `SUPABASE_*` values shown in `.env.example`. With the keys left empty, files are saved in
+     `media/` and `private_media/`. Evidence is never linked directly: it is downloaded through
+     a page that checks who is asking.
 
 3. Create the tables and an administrator account:
 

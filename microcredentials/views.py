@@ -150,10 +150,7 @@ def credential_delete(request, pk):
 def credential_evidence(request, pk):
     """Serve the evidence file only to the owner, evaluators and admins."""
     credential = get_visible_credential(request.user, pk)
-    if not credential.evidence:
-        raise Http404("No evidence file.")
-    try:
-        handle = credential.evidence.open("rb")
-    except FileNotFoundError:
-        raise Http404("The evidence file is missing from storage.")
-    return FileResponse(handle, filename=credential.evidence_filename)
+    evidence = credential.evidence
+    if not evidence or not evidence.storage.exists(evidence.name):
+        raise Http404("The evidence file is missing.")
+    return FileResponse(evidence.open("rb"), filename=credential.evidence_filename)
