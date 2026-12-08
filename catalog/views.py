@@ -3,6 +3,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Count, ProtectedError, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
+from django.utils.functional import cached_property
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
 
 from accounts.mixins import RoleRequiredMixin
@@ -199,9 +200,11 @@ class CourseOutcomeCreateView(AdminOnlyMixin, FormPageMixin, CreateView):
     form_class = CourseOutcomeForm
     success_verb = "added"
 
-    def dispatch(self, request, *args, **kwargs):
-        self.course = get_object_or_404(Course, pk=kwargs["course_pk"])
-        return super().dispatch(request, *args, **kwargs)
+    @cached_property
+    def course(self):
+        # Looked up on first use, after AdminOnlyMixin has checked login and role,
+        # so other users cannot probe which course ids exist.
+        return get_object_or_404(Course, pk=self.kwargs["course_pk"])
 
     def get_form_kwargs(self):
         return {**super().get_form_kwargs(), "course": self.course}

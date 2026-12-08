@@ -178,7 +178,7 @@ class StudentOwnershipTests(EquivalencyTestCase):
         self.assertEqual(self.client.get(self.req.get_absolute_url()).status_code, 404)
         self.assertNotContains(self.client.get(reverse("equivalency:list")), self.req.reference)
         for name in ("update", "delete"):
-            self.assertEqual(self.client.post(reverse(f"equivalency:{name}", args=[self.req.pk])).status_code, 403)
+            self.assertEqual(self.client.post(reverse(f"equivalency:{name}", args=[self.req.pk])).status_code, 404)
         self.assertTrue(EquivalencyRequest.objects.filter(pk=self.req.pk).exists())
 
     def test_locked_once_review_starts(self):
