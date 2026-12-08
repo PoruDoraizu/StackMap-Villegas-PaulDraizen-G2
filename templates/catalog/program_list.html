@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Degree programs{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Academic catalog</p>
+    <h1>Degree programs</h1>
+  </div>
+  <div class="actions">
+    <a href="{% url 'catalog:course_list' %}" class="btn btn-secondary">Courses</a>
+    <a href="{% url 'catalog:program_create' %}" class="btn btn-primary">Add program</a>
+  </div>
+</div>
+
+<form method="get" class="filters card">
+  <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Search code or name" aria-label="Search programs">
+  <button type="submit" class="btn btn-secondary">Search</button>
+  {% if request.GET.q %}<a href="{% url 'catalog:program_list' %}" class="btn btn-ghost">Clear</a>{% endif %}
+</form>
+
+<div class="card table-card">
+  <table class="table">
+    <thead><tr><th>Code</th><th>Name</th><th>Courses</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      {% for program in object_list %}
+        <tr>
+          <td><strong>{{ program.code }}</strong></td>
+          <td>{{ program.name }}</td>
+          <td><a href="{% url 'catalog:course_list' %}?program={{ program.pk }}">{{ program.course_count }}</a></td>
+          <td>{% if program.is_active %}<span class="tag tag-ok">Active</span>{% else %}<span class="tag">Inactive</span>{% endif %}</td>
+          <td class="actions-cell">
+            <a href="{% url 'catalog:program_update' program.pk %}">Edit</a>
+            <a href="{% url 'catalog:program_delete' program.pk %}" class="link-danger">Delete</a>
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="empty">No degree programs yet. <a href="{% url 'catalog:program_create' %}">Add the first one</a>.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "includes/pagination.html" %}
+{% endblock %}
