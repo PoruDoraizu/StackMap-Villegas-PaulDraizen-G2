@@ -89,7 +89,7 @@ class CreateAndValidateTests(MicrocredentialTestCase):
         response = self.client.post(self.url, data)
         form, formset = response.context["form"], response.context["formset"]
         self.assertEqual({"title", "issuer", "completion_date", "evidence"} - set(form.errors), set())
-        self.assertTrue(formset.non_form_errors())  # at least one learning outcome
+        self.assertIn("Add at least one learning outcome.", formset.non_form_errors())
         self.assertContains(response, "Please correct the errors below.")
         self.assertFalse(Microcredential.objects.exists())
 
