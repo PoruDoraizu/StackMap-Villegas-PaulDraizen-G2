@@ -28,6 +28,7 @@ class MicrocredentialForm(forms.ModelForm):
             "description": forms.Textarea(attrs={"rows": 3}),
             "evidence": forms.ClearableFileInput(attrs={"accept": ".pdf,.jpg,.jpeg,.png"}),
         }
+        labels = {"verification_url": "Verification URL"}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -52,10 +53,18 @@ class CredentialOutcomeForm(forms.ModelForm):
         widgets = {"description": forms.Textarea(attrs={"rows": 2, "placeholder": "e.g. Configure VLANs on a switch"})}
 
 
+class BaseCredentialOutcomeFormSet(forms.BaseInlineFormSet):
+    default_error_messages = {
+        "too_few_forms": "Add at least one learning outcome.",
+        "too_many_forms": "You can list at most %(num)d learning outcomes.",
+    }
+
+
 CredentialOutcomeFormSet = forms.inlineformset_factory(
     Microcredential,
     CredentialOutcome,
     form=CredentialOutcomeForm,
+    formset=BaseCredentialOutcomeFormSet,
     extra=2,
     min_num=1,
     validate_min=True,
