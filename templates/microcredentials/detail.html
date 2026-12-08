@@ -9,10 +9,11 @@
   </div>
   {% if is_owner %}
     <div class="actions">
-      {% block owner_actions %}
+      <a href="{% url 'equivalency:create' %}?microcredential={{ credential.pk }}" class="btn btn-primary">Request equivalency</a>
+      {% if not credential.is_locked %}
         <a href="{% url 'microcredentials:update' credential.pk %}" class="btn btn-secondary">Edit</a>
-        <a href="{% url 'microcredentials:delete' credential.pk %}" class="btn btn-ghost link-danger">Delete</a>
-      {% endblock %}
+        {% if not equivalency_requests %}<a href="{% url 'microcredentials:delete' credential.pk %}" class="btn btn-ghost link-danger">Delete</a>{% endif %}
+      {% endif %}
     </div>
   {% endif %}
 </div>
@@ -44,5 +45,25 @@
     </ol>
   </div>
 </section>
-{% block extra %}{% endblock %}
+<div class="card table-card">
+  <div class="section-head pad"><h3>Equivalency requests using this credential</h3></div>
+  <table class="table">
+    <thead><tr><th>Reference</th><th>Course</th><th>Status</th><th>Submitted</th></tr></thead>
+    <tbody>
+      {% for req in equivalency_requests %}
+        <tr>
+          <td><a href="{{ req.get_absolute_url }}">{{ req.reference }}</a></td>
+          <td>{{ req.course.code }} – {{ req.course.title }}</td>
+          <td>{% include "equivalency/_status.html" with status=req.status label=req.get_status_display %}</td>
+          <td>{{ req.submitted_at|date:"M j, Y" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="empty">Not used in any request yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if is_owner and credential.is_locked %}
+  <p class="muted small">This credential is locked because a request using it is under review or decided.</p>
+{% endif %}
 {% endblock %}

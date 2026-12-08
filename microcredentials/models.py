@@ -73,6 +73,12 @@ class Microcredential(models.Model):
         return Path(self.evidence.name).name if self.evidence else ""
 
     @property
+    def is_locked(self):
+        """Locked once an evaluator has started reviewing a request that uses this credential,
+        so the evidence and outcomes being evaluated cannot change underneath them."""
+        return self.equivalency_requests.exclude(status="SUBMITTED").exists()
+
+    @property
     def is_expired(self):
         return bool(self.expiry_date and self.expiry_date < timezone.localdate())
 
