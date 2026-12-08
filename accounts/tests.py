@@ -211,6 +211,27 @@ class ProfileTests(TestCase):
         self.other.refresh_from_db()
         self.assertEqual(self.other.first_name, "Ben")
 
+    def post_profile(self, **extra):
+        """Post the profile form and run the after-commit file cleanup."""
+        with override_settings(MEDIA_ROOT=self.media), self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("accounts:profile_edit"), {**self.edit_data(), **extra})
+        self.user.refresh_from_db()
+        return self.user.profile_photo
+
+    def test_replacing_photo_deletes_old_file(self):
+        first = self.post_profile(profile_photo=SimpleUploadedFile("a.gif", TINY_GIF)).name
+        photo = self.post_profile(profile_photo=SimpleUploadedFile("b.gif", TINY_GIF))
+        with override_settings(MEDIA_ROOT=self.media):
+            self.assertTrue(photo.storage.exists(photo.name))
+            self.assertFalse(photo.storage.exists(first))
+
+    def test_clearing_photo_deletes_file(self):
+        first = self.post_profile(profile_photo=SimpleUploadedFile("a.gif", TINY_GIF)).name
+        photo = self.post_profile(**{"profile_photo-clear": "on"})
+        self.assertEqual(photo.name, "")
+        with override_settings(MEDIA_ROOT=self.media):
+            self.assertFalse(photo.storage.exists(first))
+
     def test_email_must_stay_unique(self):
         response = self.client.post(reverse("accounts:profile_edit"), self.edit_data(email="ben@example.com"))
         self.assertIn("email", response.context["form"].errors)
