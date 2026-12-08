@@ -131,14 +131,13 @@ def credential_detail(request, pk):
 def credential_delete(request, pk):
     credential = get_own_credential(request.user, pk)
     if request.method == "POST":
-        title, evidence = credential.title, credential.evidence
+        title = credential.title
         try:
             credential.delete()
         except ProtectedError:
             messages.error(request, f"“{title}” cannot be deleted because it is used in an equivalency request.")
             return redirect(credential)
-        if evidence:
-            evidence.storage.delete(evidence.name)
+        # The evidence file is removed by stackmap.file_cleanup after the delete commits.
         messages.success(request, f"“{title}” was deleted.")
         return redirect("microcredentials:list")
     return render(request, "microcredentials/confirm_delete.html", {"credential": credential})

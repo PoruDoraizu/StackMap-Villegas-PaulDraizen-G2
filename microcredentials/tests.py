@@ -217,11 +217,49 @@ class UpdateDeleteTests(MicrocredentialTestCase):
 
     def test_delete_removes_record_and_file(self):
         name = self.credential.evidence.name
-        response = self.client.post(reverse("microcredentials:delete", args=[self.credential.pk]), follow=True)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse("microcredentials:delete", args=[self.credential.pk]), follow=True)
         self.assertRedirects(response, reverse("microcredentials:list"))
         self.assertContains(response, "was deleted")
         self.assertFalse(Microcredential.objects.exists())
         self.assertFalse(CredentialOutcome.objects.exists())
+        self.assertFalse(self.storage.exists(name))
+
+    def update_data(self, **overrides):
+        outcome = self.credential.outcomes.get()
+        data = self.form_data(outcomes=())
+        data.update({
+            "outcomes-TOTAL_FORMS": "1", "outcomes-INITIAL_FORMS": "1",
+            "outcomes-0-id": outcome.pk, "outcomes-0-description": outcome.description,
+        })
+        data.update(overrides)
+        return data
+
+    def test_replacing_evidence_deletes_old_file(self):
+        old_name = self.credential.evidence.name
+        url = reverse("microcredentials:update", args=[self.credential.pk])
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(url, self.update_data(evidence=self.evidence("renewed.pdf")))
+        self.assertEqual(response.status_code, 302)
+        self.credential.refresh_from_db()
+        self.assertNotEqual(self.credential.evidence.name, old_name)
+        self.assertTrue(self.storage.exists(self.credential.evidence.name))
+        self.assertFalse(self.storage.exists(old_name))
+
+    def test_invalid_update_keeps_existing_file(self):
+        old_name = self.credential.evidence.name
+        url = reverse("microcredentials:update", args=[self.credential.pk])
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(url, self.update_data(title="", evidence=self.evidence("renewed.pdf")))
+        self.assertEqual(response.status_code, 200)
+        self.credential.refresh_from_db()
+        self.assertEqual(self.credential.evidence.name, old_name)
+        self.assertTrue(self.storage.exists(old_name))
+
+    def test_deleting_student_account_removes_evidence(self):
+        name = self.credential.evidence.name
+        with self.captureOnCommitCallbacks(execute=True):
+            self.student.delete()
         self.assertFalse(self.storage.exists(name))
 
     def test_student_dashboard_counts_credentials(self):
