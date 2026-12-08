@@ -39,7 +39,11 @@ def get_own_credential(user, pk):
 @never_cache
 @login_required
 def credential_list(request):
-    qs = visible_credentials(request.user).annotate(outcome_count=Count("outcomes"))
+    qs = (
+        visible_credentials(request.user)
+        .annotate(outcome_count=Count("outcomes"))
+        .order_by("-completion_date", "title", "pk")
+    )
     q = request.GET.get("q", "").strip()
     issuer = request.GET.get("issuer", "")
     if q:

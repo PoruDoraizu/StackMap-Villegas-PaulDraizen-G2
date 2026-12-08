@@ -5,9 +5,11 @@ from unittest import mock
 
 from django import forms
 from django.core.files.storage import FileSystemStorage
+from django.db import IntegrityError, transaction
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.models import User
 from catalog.models import Course, CourseOutcome, CredentialIssuer, Program
@@ -20,6 +22,17 @@ PASSWORD = "Str0ng-Passphrase!"
 JUSTIFICATION = "The CCNA ITN course covers the same networking fundamentals as IT 221."
 Status = EquivalencyRequest.Status
 Action = RequestActivity.Action
+
+
+def status_fields(status):
+    """The timestamps and remarks a request must carry to be in ``status`` (see the model's constraints)."""
+    now = timezone.now()
+    fields = {"status": status}
+    if status != Status.SUBMITTED:
+        fields["review_started_at"] = now
+    if status in (Status.APPROVED, Status.DENIED):
+        fields.update(decided_at=now, decision_remarks="Decided in test setup.")
+    return fields
 
 
 def make_user(username, role=User.Role.STUDENT, **extra):
@@ -73,7 +86,7 @@ class EquivalencyTestCase(TestCase):
     def make_request(self, status=Status.SUBMITTED, evaluator=None):
         return EquivalencyRequest.objects.create(
             student=self.student, microcredential=self.credential, course=self.course,
-            justification=JUSTIFICATION, status=status, evaluator=evaluator,
+            justification=JUSTIFICATION, evaluator=evaluator, **status_fields(status),
         )
 
 
@@ -170,6 +183,7 @@ class StudentOwnershipTests(EquivalencyTestCase):
 
     def test_locked_once_review_starts(self):
         self.req.status = Status.UNDER_REVIEW
+        self.req.review_started_at = timezone.now()
         self.req.evaluator = self.evaluator
         self.req.save()
         self.client.force_login(self.student)
@@ -322,6 +336,32 @@ class InputHardeningTests(ReviewWorkflowTests):
         self.assertEqual(OutcomeMapping.objects.count(), 1)
 
 
+class DatabaseConstraintTests(EquivalencyTestCase):
+    """The database itself rejects impossible request states, even if code bypasses the services."""
+
+    def assert_rejected(self, **fields):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            EquivalencyRequest.objects.create(
+                student=self.student, microcredential=self.credential, course=self.course,
+                justification=JUSTIFICATION, **fields,
+            )
+
+    def test_decided_request_needs_date_and_remarks(self):
+        now = timezone.now()
+        self.assert_rejected(status=Status.APPROVED, review_started_at=now, decision_remarks="ok")
+        self.assert_rejected(status=Status.DENIED, review_started_at=now, decided_at=now)
+
+    def test_open_request_cannot_have_decision_date(self):
+        self.assert_rejected(status=Status.SUBMITTED, decided_at=timezone.now())
+
+    def test_reviewed_request_needs_review_start(self):
+        self.assert_rejected(status=Status.UNDER_REVIEW)
+
+    def test_services_produce_valid_states(self):
+        self.make_request(status=Status.APPROVED)
+        self.assertEqual(EquivalencyRequest.objects.count(), 1)
+
+
 class ListFilterTests(EquivalencyTestCase):
     def setUp(self):
         super().setUp()
@@ -329,7 +369,7 @@ class ListFilterTests(EquivalencyTestCase):
         other_credential = self.make_credential(self.other_student, title="AWS Cloud Practitioner")
         self.theirs = EquivalencyRequest.objects.create(
             student=self.other_student, microcredential=other_credential, course=self.other_course,
-            justification=JUSTIFICATION, status=Status.APPROVED,
+            justification=JUSTIFICATION, **status_fields(Status.APPROVED),
         )
 
     def test_student_sees_only_own(self):

@@ -5,6 +5,7 @@ from unittest import mock
 
 from django.core.files.storage import FileSystemStorage
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
@@ -298,3 +299,16 @@ class InputHardeningTests(MicrocredentialTestCase):
         self.assertIn("description", response.context["form"].errors)
         self.assertIn("description", response.context["formset"].forms[0].errors)
         self.assertFalse(Microcredential.objects.exists())
+
+    def test_database_rejects_impossible_dates_and_hours(self):
+        bad = [
+            {"expiry_date": datetime.date(2026, 1, 1)},  # before the 2026-05-20 completion date
+            {"learning_hours": 0},
+            {"learning_hours": 2001},
+        ]
+        for fields in bad:
+            with self.subTest(**fields), self.assertRaises(IntegrityError), transaction.atomic():
+                Microcredential.objects.create(
+                    student=self.student, issuer=self.issuer, title="x",
+                    completion_date=datetime.date(2026, 5, 20), evidence="evidence/x.pdf", **fields,
+                )

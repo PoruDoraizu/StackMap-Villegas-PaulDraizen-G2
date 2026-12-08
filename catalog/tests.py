@@ -2,6 +2,7 @@ from io import StringIO
 from unittest import mock
 
 from django.core.management import call_command
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
 
@@ -181,3 +182,8 @@ class CatalogInputHardeningTests(TestCase):
                                     {"code": "CLO1", "description": "x" * 501})
         self.assertIn("description", response.context["form"].errors)
         self.assertFalse(self.course.outcomes.exists())
+
+    def test_database_rejects_invalid_units(self):
+        for units in (0, 7):
+            with self.subTest(units=units), self.assertRaises(IntegrityError), transaction.atomic():
+                Course.objects.create(program=self.program, code=f"X {units}", title="x", units=units)

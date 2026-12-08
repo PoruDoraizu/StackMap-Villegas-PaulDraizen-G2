@@ -55,7 +55,19 @@ class EquivalencyRequest(models.Model):
                 fields=["student", "course"],
                 condition=Q(status__in=["SUBMITTED", "UNDER_REVIEW", "APPROVED"]),
                 name="one_active_request_per_course",
-            )
+            ),
+            # Every status after SUBMITTED has passed through review.
+            models.CheckConstraint(
+                condition=Q(status="SUBMITTED") | Q(review_started_at__isnull=False),
+                name="reviewed_requests_have_review_start",
+            ),
+            # Approved and denied requests carry a decision date and remarks; open ones do not.
+            models.CheckConstraint(
+                condition=(
+                    Q(status__in=["APPROVED", "DENIED"], decided_at__isnull=False) & ~Q(decision_remarks="")
+                ) | Q(status__in=["SUBMITTED", "UNDER_REVIEW"], decided_at__isnull=True),
+                name="decision_fields_match_status",
+            ),
         ]
 
     def __str__(self):
