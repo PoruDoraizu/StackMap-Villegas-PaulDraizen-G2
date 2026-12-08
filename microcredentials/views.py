@@ -97,6 +97,9 @@ def credential_create(request):
 @role_required(User.Role.STUDENT)
 def credential_update(request, pk):
     credential = get_own_credential(request.user, pk)
+    if credential.is_locked:
+        messages.error(request, "This microcredential is part of a request under review or already decided, so it can no longer be edited.")
+        return redirect(credential)
     if request.method == "POST":
         form = MicrocredentialForm(request.POST, request.FILES, instance=credential)
         formset = CredentialOutcomeFormSet(request.POST, instance=credential)
@@ -119,6 +122,7 @@ def credential_detail(request, pk):
     return render(request, "microcredentials/detail.html", {
         "credential": credential,
         "is_owner": credential.student_id == request.user.pk,
+        "equivalency_requests": credential.equivalency_requests.select_related("course"),
     })
 
 

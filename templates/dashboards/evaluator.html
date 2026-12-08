@@ -7,29 +7,55 @@
     <h1>Hello, {{ user.first_name|default:user.username }}</h1>
     <p class="muted">Review submitted microcredentials against course learning outcomes.</p>
   </div>
+  <a href="{% url 'equivalency:list' %}?status=SUBMITTED" class="btn btn-primary">Open review queue</a>
 </div>
 
 <section class="grid grid-4">
-  <div class="stat card"><span class="stat-label">Pending requests</span><span class="stat-value">0</span></div>
-  <div class="stat card"><span class="stat-label">In review by me</span><span class="stat-value">0</span></div>
-  <div class="stat card"><span class="stat-label">Outcome mappings recorded</span><span class="stat-value">0</span></div>
-  <div class="stat card"><span class="stat-label">Decisions made</span><span class="stat-value">0</span></div>
+  <a class="stat card" href="{% url 'equivalency:list' %}?status=SUBMITTED"><span class="stat-label">Waiting for an evaluator</span><span class="stat-value">{{ pending_count }}</span></a>
+  <a class="stat card" href="{% url 'equivalency:list' %}?status=UNDER_REVIEW&amp;mine=1"><span class="stat-label">Under review by me</span><span class="stat-value">{{ my_review_count }}</span></a>
+  <div class="stat card"><span class="stat-label">Outcome mappings I recorded</span><span class="stat-value">{{ my_mapping_count }}</span></div>
+  <a class="stat card" href="{% url 'equivalency:list' %}?mine=1"><span class="stat-label">Decisions I made</span><span class="stat-value">{{ my_decision_count }}</span></a>
 </section>
 
 <section class="grid grid-2">
   <div class="card">
-    <h3>Review queue</h3>
-    <p class="empty">No equivalency requests are waiting for review.</p>
-    <p class="muted small">Requests submitted by students will appear here once the request module is added.</p>
+    <div class="section-head">
+      <h3>Waiting for review (oldest first)</h3>
+      <a href="{% url 'equivalency:list' %}?status=SUBMITTED">View all</a>
+    </div>
+    <table class="table compact">
+      <tbody>
+        {% for req in waiting %}
+          <tr>
+            <td><a href="{{ req.get_absolute_url }}">{{ req.reference }}</a></td>
+            <td>{{ req.student.get_full_name|default:req.student.username }}</td>
+            <td>{{ req.course.code }}</td>
+            <td class="right muted">{{ req.submitted_at|date:"M j" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td class="empty">No requests are waiting for review.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
   <div class="card">
-    <h3>Evaluator tools</h3>
-    <ul class="linklist">
-      <li><span class="soon">Review queue</span> <small class="muted">coming in a later phase</small></li>
-      <li><span class="soon">Map credential outcomes to course outcomes</span> <small class="muted">coming in a later phase</small></li>
-      <li><span class="soon">Evaluation history</span> <small class="muted">coming in a later phase</small></li>
-      <li><a href="{% url 'accounts:profile' %}">View my profile</a></li>
-    </ul>
+    <div class="section-head">
+      <h3>My reviews in progress</h3>
+      <a href="{% url 'equivalency:list' %}?status=UNDER_REVIEW&amp;mine=1">View all</a>
+    </div>
+    <table class="table compact">
+      <tbody>
+        {% for req in my_reviews %}
+          <tr>
+            <td><a href="{{ req.get_absolute_url }}">{{ req.reference }}</a></td>
+            <td>{{ req.microcredential.title|truncatechars:30 }}</td>
+            <td>{{ req.course.code }}</td>
+          </tr>
+        {% empty %}
+          <tr><td class="empty">You have no reviews in progress.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
 </section>
 {% endblock %}

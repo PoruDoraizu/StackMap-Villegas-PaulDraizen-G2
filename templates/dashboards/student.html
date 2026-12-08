@@ -7,16 +7,39 @@
     <h1>Hello, {{ user.first_name|default:user.username }}</h1>
     <p class="muted">Student ID {{ user.student_number|default:"not set" }}</p>
   </div>
+  <div class="actions">
+    <a href="{% url 'microcredentials:create' %}" class="btn btn-secondary">Register a microcredential</a>
+    <a href="{% url 'equivalency:create' %}" class="btn btn-primary">New equivalency request</a>
+  </div>
 </div>
 
 <section class="grid grid-4">
-  <div class="stat card"><span class="stat-label">Microcredentials registered</span><span class="stat-value">{{ credential_count }}</span></div>
-  <div class="stat card"><span class="stat-label">Requests submitted</span><span class="stat-value">0</span></div>
-  <div class="stat card"><span class="stat-label">Under review</span><span class="stat-value">0</span></div>
-  <div class="stat card"><span class="stat-label">Decisions received</span><span class="stat-value">0</span></div>
+  <a class="stat card" href="{% url 'microcredentials:list' %}"><span class="stat-label">Microcredentials registered</span><span class="stat-value">{{ credential_count }}</span></a>
+  <a class="stat card" href="{% url 'equivalency:list' %}?status=SUBMITTED"><span class="stat-label">Waiting for review</span><span class="stat-value">{{ counts.submitted }}</span></a>
+  <a class="stat card" href="{% url 'equivalency:list' %}?status=UNDER_REVIEW"><span class="stat-label">Under review</span><span class="stat-value">{{ counts.under_review }}</span></a>
+  <a class="stat card" href="{% url 'equivalency:list' %}?status=APPROVED"><span class="stat-label">Approved / denied</span><span class="stat-value">{{ counts.approved }} / {{ counts.denied }}</span></a>
 </section>
 
 <section class="grid grid-2">
+  <div class="card">
+    <div class="section-head">
+      <h3>My recent requests</h3>
+      <a href="{% url 'equivalency:list' %}">View all ({{ request_count }})</a>
+    </div>
+    <table class="table compact">
+      <tbody>
+        {% for req in recent_requests %}
+          <tr>
+            <td><a href="{{ req.get_absolute_url }}">{{ req.reference }}</a></td>
+            <td>{{ req.course.code }}</td>
+            <td class="right">{% include "equivalency/_status.html" with status=req.status label=req.get_status_display %}</td>
+          </tr>
+        {% empty %}
+          <tr><td class="empty">No requests yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
   <div class="card">
     <h3>Getting started</h3>
     <ol class="steps">
@@ -25,19 +48,9 @@
         Complete your <a href="{% url 'accounts:profile_edit' %}">profile</a> (contact number and photo)
       </li>
       <li class="{% if credential_count %}done{% endif %}"><a href="{% url 'microcredentials:create' %}">Register a microcredential</a> with its issuer, completion date, evidence and learning outcomes</li>
-      <li>Submit an equivalency request for an eligible course</li>
-      <li>Track the status of your request until an evaluator records a decision</li>
+      <li class="{% if request_count %}done{% endif %}"><a href="{% url 'equivalency:create' %}">Submit an equivalency request</a> for an eligible course</li>
+      <li class="{% if counts.approved or counts.denied %}done{% endif %}">Track your request until an evaluator records a decision</li>
     </ol>
-  </div>
-  <div class="card">
-    <h3>Quick links</h3>
-    <ul class="linklist">
-      <li><a href="{% url 'accounts:profile' %}">View my profile</a></li>
-      <li><a href="{% url 'accounts:password_change' %}">Change my password</a></li>
-      <li><a href="{% url 'microcredentials:create' %}">Register a microcredential</a></li>
-      <li><a href="{% url 'microcredentials:list' %}">My microcredentials</a></li>
-      <li><span class="soon">My equivalency requests</span> <small class="muted">coming in a later phase</small></li>
-    </ul>
   </div>
 </section>
 {% endblock %}
