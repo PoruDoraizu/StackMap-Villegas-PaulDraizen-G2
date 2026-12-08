@@ -3,6 +3,7 @@ import shutil
 import tempfile
 from unittest import mock
 
+from django import forms
 from django.core.files.storage import FileSystemStorage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
@@ -12,6 +13,7 @@ from accounts.models import User
 from catalog.models import Course, CourseOutcome, CredentialIssuer, Program
 from microcredentials.models import CredentialOutcome, Microcredential
 
+from .forms import OutcomeMappingForm
 from .models import EquivalencyRequest, OutcomeMapping, RequestActivity
 
 PASSWORD = "Str0ng-Passphrase!"
@@ -300,6 +302,24 @@ class ReviewWorkflowTests(EquivalencyTestCase):
         self.start()
         response = self.client.get(reverse("accounts:evaluator_dashboard"))
         self.assertEqual((response.context["pending_count"], response.context["my_review_count"]), (0, 1))
+
+
+class InputHardeningTests(ReviewWorkflowTests):
+    def test_overlong_justification_rejected(self):
+        self.req.delete()
+        response = self.submit(justification="x" * 2001)
+        self.assertIn("justification", response.context["form"].errors)
+        self.assertFalse(EquivalencyRequest.objects.exists())
+
+    def test_simultaneous_duplicate_mapping_shows_error_not_500(self):
+        self.start()
+        self.map(self.cred_out1, self.clo1)
+        # Simulate a second evaluator tab that passed the duplicate check before the first save.
+        with mock.patch.object(OutcomeMappingForm, "clean", forms.ModelForm.clean):
+            response = self.map(self.cred_out1, self.clo1)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("already mapped", str(response.context["form"].non_field_errors()))
+        self.assertEqual(OutcomeMapping.objects.count(), 1)
 
 
 class ListFilterTests(EquivalencyTestCase):
