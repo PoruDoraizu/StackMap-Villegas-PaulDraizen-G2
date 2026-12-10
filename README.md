@@ -107,6 +107,7 @@ Admin sets up catalog ─► Student registers microcredential ─► Student su
 | Registration | `/register/`: required fields, email format, unique username, email and student ID, password confirmation, Django password validators. Passwords are hashed by Django's auth system. |
 | Login / logout | `/login/` accepts username **or** email; invalid credentials show an error. Logout (`POST /logout/`) ends the session. Protected pages use `@login_required` and redirect to the login page. |
 | Role-based dashboards | Roles: **Student**, **Academic Evaluator**, **Administrator**. `/dashboard/` sends each user to their own dashboard; opening another role's dashboard by URL returns **403 Access denied**. |
+| Forgot password | `/password-reset/`: the user enters their email and gets a one-time link (valid for 1 hour) to set a new password. The page looks the same whether or not the email has an account. Emails are sent through Brevo's HTTP API (`stackmap/email_backends.py`), because Render's free plan blocks SMTP. |
 | User profile | `/profile/` shows only the logged-in user's own data; `/profile/edit/` updates name, email, contact number, student ID and profile photo; `/profile/password/` changes the password. |
 
 Public registration always creates a **Student** account. Evaluator and administrator
@@ -222,7 +223,9 @@ DATABASE_URL=sqlite:///test.sqlite3 python manage.py test
 | `equivalency/test_core_flow.py` | the whole workflow end to end: register credential → request → review → map → approve → student sees the decision |
 | `stackmap/test_access.py` | every URL: login required, other roles get 403, another student's records get 404, POST-only actions, CSRF |
 | `stackmap/tests.py` | custom 404, 500, 400 and CSRF pages, security headers and cookies |
-| `stackmap/test_deploy.py` | production settings pass `manage.py check --deploy`; Render host, HTTPS and static file settings |
+| `stackmap/test_deploy.py` | production settings pass `manage.py check --deploy`; Render host, HTTPS and static file settings; Brevo email backend selected when its key is set |
+| `accounts/test_password_reset.py` | forgot password: link sent only to active accounts, same page for unknown emails, full reset, link works once, weak passwords and tampered links refused |
+| `stackmap/test_email_backends.py` | Brevo backend: request URL, headers and JSON body; missing key; network errors |
 | `equivalency/test_seed.py` | the sample data command: one request per status, safe to run twice, real PDF evidence |
 
 ## Deployment
@@ -253,6 +256,7 @@ The settings are in [`render.yaml`](render.yaml) (a Render Blueprint) and [`buil
       - `DATABASE_URL` (Supabase session pooler URI with `?sslmode=require`)
       - `SUPABASE_PROJECT_URL`, `SUPABASE_STORAGE_ENDPOINT`
       - `SUPABASE_STORAGE_ACCESS_KEY_ID`, `SUPABASE_STORAGE_SECRET_ACCESS_KEY`
+      - `BREVO_API_KEY` and `DEFAULT_FROM_EMAIL` (for password reset emails; see below)
 
       None of these values are in the repository.
 5. **Build and start.** On every deploy Render runs `build.sh`:
@@ -270,6 +274,20 @@ The settings are in [`render.yaml`](render.yaml) (a Render Blueprint) and [`buil
    - Each test account logs in to its own dashboard.
    - The sample requests and evidence download work.
    - A student gets 403 on administrator pages.
+
+### Password reset email (Brevo)
+
+Render's free plan blocks outbound SMTP (ports 25, 465 and 587), so STACKMAP sends email over
+HTTPS with [Brevo](https://www.brevo.com)'s API (free plan: 300 emails a day).
+
+1. Create a free Brevo account and verify a sender email address
+   (*Senders, Domains & Dedicated IPs → Senders*).
+2. Create an API key (*SMTP & API → API Keys*).
+3. In Render → *stackmap* → *Environment*, add `BREVO_API_KEY` (the key) and
+   `DEFAULT_FROM_EMAIL` (`STACKMAP <the verified sender address>`), then save and redeploy.
+
+Without `BREVO_API_KEY`, development prints the email (with the reset link) in the
+`runserver` console instead of sending it.
 
 To change an environment value later: Render → *stackmap* → *Environment* → edit → *Save, rebuild,
 and deploy*. A merge into `main` redeploys automatically.
