@@ -38,6 +38,15 @@ DEBUG = env_bool("DEBUG", False)
 ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "localhost,127.0.0.1")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 
+# Render sets RENDER_EXTERNAL_HOSTNAME (e.g. stackmap.onrender.com) on the deployed service,
+# so the deployment domain is allowed and trusted for HTTPS form posts without extra setup.
+RENDER_EXTERNAL_HOSTNAME = os.getenv("RENDER_EXTERNAL_HOSTNAME")
+if RENDER_EXTERNAL_HOSTNAME:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+    CSRF_TRUSTED_ORIGINS.append(f"https://{RENDER_EXTERNAL_HOSTNAME}")
+
+RUNNING_TESTS = len(sys.argv) > 1 and sys.argv[1] == "test"
+
 
 # Application definition
 
@@ -139,6 +148,8 @@ SECURE_SSL_REDIRECT = HTTPS
 SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30 if HTTPS else 0
 SECURE_HSTS_INCLUDE_SUBDOMAINS = HTTPS
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https") if HTTPS else None
+# HSTS preload is not used: a *.onrender.com subdomain cannot be submitted to browser preload lists.
+SILENCED_SYSTEM_CHECKS = ["security.W021"]
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
 X_FRAME_OPTIONS = "DENY"
@@ -161,9 +172,12 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
-# Let WhiteNoise serve files straight from static/ so the site also looks right with DEBUG=False
-# before collectstatic has been run.
-WHITENOISE_USE_FINDERS = True
+# Production (COMPRESS_STATIC=True, set on Render): collectstatic copies the files to
+# STATIC_ROOT with hashed, compressed names that WhiteNoise serves with long cache headers.
+# Development: WhiteNoise serves straight from static/, so DEBUG=False also works locally
+# without running collectstatic.
+COMPRESS_STATIC = env_bool("COMPRESS_STATIC", False) and not RUNNING_TESTS
+WHITENOISE_USE_FINDERS = not COMPRESS_STATIC
 
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
@@ -174,9 +188,9 @@ PRIVATE_MEDIA_ROOT = BASE_DIR / "private_media"
 # Uploaded files go to Supabase Storage when it is configured in .env, so they survive
 # redeploys and are not tied to one server's disk. Without keys, and always while the
 # tests run, they stay on the local disk. See stackmap/storage_settings.py.
-STORAGES = build_storages(
-    os.environ, PRIVATE_MEDIA_ROOT, running_tests=len(sys.argv) > 1 and sys.argv[1] == "test"
-)
+STORAGES = build_storages(os.environ, PRIVATE_MEDIA_ROOT, running_tests=RUNNING_TESTS)
+if COMPRESS_STATIC:
+    STORAGES["staticfiles"] = {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"}
 USE_SUPABASE_STORAGE = STORAGES["evidence"]["BACKEND"] != "django.core.files.storage.FileSystemStorage"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -184,11 +198,23 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 MESSAGE_TAGS = {message_constants.ERROR: "error"}
 
 
-# Email (printed to the console during development)
+# Email. STACKMAP does not send email yet (notifications are future work). Development prints
+# messages to the console; production uses SMTP configured through EMAIL_* variables.
 
 MAILERS = {
     "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
+        "BACKEND": os.getenv(
+            "EMAIL_BACKEND",
+            "django.core.mail.backends.console.EmailBackend" if DEBUG
+            else "django.core.mail.backends.smtp.EmailBackend",
+        ),
+        "OPTIONS": {} if DEBUG else {
+            "host": os.getenv("EMAIL_HOST", "localhost"),
+            "port": int(os.getenv("EMAIL_PORT", "587")),
+            "username": os.getenv("EMAIL_HOST_USER", ""),
+            "password": os.getenv("EMAIL_HOST_PASSWORD", ""),
+            "use_tls": env_bool("EMAIL_USE_TLS", True),
+        },
     },
 }
 
