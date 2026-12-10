@@ -8,11 +8,38 @@ Students register earned microcredentials and submit equivalency requests; acade
 evaluators map credential learning outcomes to course learning outcomes and record
 decisions; administrators maintain programs, courses, issuers and accounts.
 
+## Live site
+
+**Deployment link:** https://stackmap-xtlh.onrender.com
+
+Hosted on Render (free plan) with a Supabase PostgreSQL database and Supabase Storage. The free
+plan sleeps after a period without visitors, so the first page can take up to a minute to load.
+
+### Test accounts (test passwords only)
+
+| Role | Username | Email | Password |
+|---|---|---|---|
+| Administrator | `admin_demo` | admin@stackmap.test | `StackMap-Demo-2026` |
+| Academic Evaluator | `evaluator_demo` | evaluator@stackmap.test | `StackMap-Demo-2026` |
+| Student | `student_demo` | student@stackmap.test | `StackMap-Demo-2026` |
+
+You can log in with the username or the email. The student account already has four sample
+microcredentials and one equivalency request in each status:
+
+| Request | Course | Status |
+|---|---|---|
+| REQ-00001 | IT 221 Networking 1 | Approved: every course outcome covered |
+| REQ-00002 | IT 314 Cloud Computing | Under review by `evaluator_demo`; CLO2 not yet covered |
+| REQ-00003 | IT 225 Data Analytics Fundamentals | Submitted, waiting in the review queue |
+| REQ-00004 | IT 331 Information Assurance and Security | Denied, with remarks and a recommendation |
+
 ## Technology stack
 
 - Full-stack Django 6.1 (backend and Django templates)
 - PostgreSQL / Supabase
 - Pillow (profile photos), WhiteNoise (static files), python-dotenv (configuration)
+- Supabase Storage through django-storages / boto3 (evidence files and profile photos)
+- Render (hosting) with gunicorn as the production server
 
 ## Core feature: Microcredential Equivalency Review (Project Development 2)
 
@@ -122,11 +149,13 @@ A superuser created with `createsuperuser` is automatically an Administrator.
    ```bash
    python manage.py seed_catalog
    python manage.py seed_demo_users --password "Choose-A-Password"
+   python manage.py seed_demo_requests
    ```
 
    `seed_catalog` adds a BSIT program with four courses (each with three learning outcomes)
    and six credential issuers. `seed_demo_users` creates `admin_demo`, `evaluator_demo`
-   and `student_demo`.
+   and `student_demo`. `seed_demo_requests` gives `student_demo` four sample microcredentials
+   and one equivalency request in each status.
 
 5. Run the server and open http://127.0.0.1:8000/:
 
@@ -193,6 +222,57 @@ DATABASE_URL=sqlite:///test.sqlite3 python manage.py test
 | `equivalency/test_core_flow.py` | the whole workflow end to end: register credential → request → review → map → approve → student sees the decision |
 | `stackmap/test_access.py` | every URL: login required, other roles get 403, another student's records get 404, POST-only actions, CSRF |
 | `stackmap/tests.py` | custom 404, 500, 400 and CSRF pages, security headers and cookies |
+| `stackmap/test_deploy.py` | production settings pass `manage.py check --deploy`; Render host, HTTPS and static file settings |
+| `equivalency/test_seed.py` | the sample data command: one request per status, safe to run twice, real PDF evidence |
+
+## Deployment
+
+STACKMAP runs on [Render](https://render.com) and deploys automatically from the `main` branch.
+The settings are in [`render.yaml`](render.yaml) (a Render Blueprint) and [`build.sh`](build.sh).
+
+### Steps followed
+
+1. **Database.** The Supabase project was already in use. All migrations were applied to it
+   (`python manage.py migrate`), and the sample data was loaded with
+   `seed_catalog`, `seed_demo_users --password …` and `seed_demo_requests`.
+2. **File storage.** Supabase Storage has a private bucket `evidence` and a public bucket
+   `profile-photos`, plus an S3 access key (*Storage → Settings → S3 Access Keys*).
+3. **Production settings** (PR #24):
+   - `DEBUG=False` and `HTTPS=True` turn on the secure cookies, the HTTPS redirect and HSTS.
+   - Render's own domain (`RENDER_EXTERNAL_HOSTNAME`) is added to `ALLOWED_HOSTS` and
+     `CSRF_TRUSTED_ORIGINS` automatically.
+   - `COMPRESS_STATIC=True` makes `collectstatic` save compressed files with hashed names,
+     which WhiteNoise serves.
+   - The site runs on gunicorn, not `runserver`.
+   - `python manage.py check --deploy` passes (tested in `stackmap/test_deploy.py`).
+4. **Render.**
+   1. Sign in to Render with GitHub.
+   2. Choose *New → Blueprint*, select this repository and the `main` branch.
+   3. Render reads `render.yaml` and creates the web service. It generates `SECRET_KEY` itself
+      and asks once for the values that must stay secret:
+      - `DATABASE_URL` (Supabase session pooler URI with `?sslmode=require`)
+      - `SUPABASE_PROJECT_URL`, `SUPABASE_STORAGE_ENDPOINT`
+      - `SUPABASE_STORAGE_ACCESS_KEY_ID`, `SUPABASE_STORAGE_SECRET_ACCESS_KEY`
+
+      None of these values are in the repository.
+5. **Build and start.** On every deploy Render runs `build.sh`:
+   1. `pip install -r requirements.txt`
+   2. `collectstatic`
+   3. `migrate`
+
+   It then starts the site with
+   `gunicorn stackmap.wsgi:application --bind 0.0.0.0:$PORT`.
+6. **Checks on the live site:**
+   - It opens over HTTPS, and HTTP redirects to HTTPS.
+   - The security headers are sent.
+   - The custom 404 page is shown for unknown URLs.
+   - The CSS loads.
+   - Each test account logs in to its own dashboard.
+   - The sample requests and evidence download work.
+   - A student gets 403 on administrator pages.
+
+To change an environment value later: Render → *stackmap* → *Environment* → edit → *Save, rebuild,
+and deploy*. A merge into `main` redeploys automatically.
 
 ## Branching
 
@@ -201,6 +281,7 @@ DATABASE_URL=sqlite:///test.sqlite3 python manage.py test
 - `feature/<name>`: new features (Project Development 1 and 2)
 - `fix/<issue>`, `hardening/<area>`, `test/<area>`: fixes, security and validation hardening, and
   tests (Project Development 3), each branched from `develop` and merged back through a pull request
+- `deploy/<task>`: deployment work (Project Development 4), e.g. `deploy/production-settings`
 
 ## Project structure
 
@@ -212,5 +293,6 @@ equivalency/         equivalency requests, outcome mappings, decisions, activity
 stackmap/            settings, root URLs, file cleanup, upload validators, error-page and access tests
 templates/           page templates for every app, plus custom 400/403/404/500 pages
 static/css/          stylesheet
-docs/                project development reports
+docs/                project development reports and the Final SDD
+render.yaml, build.sh Render deployment settings and build script
 ```
