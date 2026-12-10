@@ -1,0 +1,41 @@
+# Render Blueprint: Dashboard > New > Blueprint > pick this repository.
+# Values marked "sync: false" are secrets or project-specific; Render asks for them once.
+services:
+  - type: web
+    name: stackmap
+    runtime: python
+    plan: free
+    region: singapore          # closest Render region to the Supabase project (ap-south-1)
+    branch: main               # deploy from main only
+    autoDeploy: true
+    buildCommand: ./build.sh
+    startCommand: gunicorn stackmap.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 60
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.15.2
+      - key: SECRET_KEY
+        generateValue: true    # Render creates a random key; it never appears in the code
+      - key: DEBUG
+        value: "False"
+      - key: HTTPS
+        value: "True"
+      - key: COMPRESS_STATIC
+        value: "True"
+      - key: DATABASE_URL
+        sync: false
+      - key: USE_SUPABASE_STORAGE
+        value: "True"
+      - key: SUPABASE_PROJECT_URL
+        sync: false
+      - key: SUPABASE_STORAGE_ENDPOINT
+        sync: false
+      - key: SUPABASE_STORAGE_REGION
+        value: ap-south-1
+      - key: SUPABASE_STORAGE_ACCESS_KEY_ID
+        sync: false
+      - key: SUPABASE_STORAGE_SECRET_ACCESS_KEY
+        sync: false
+      - key: SUPABASE_PUBLIC_BUCKET
+        value: profile-photos
+      - key: SUPABASE_PRIVATE_BUCKET
+        value: evidence
