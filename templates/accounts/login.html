@@ -12,6 +12,7 @@
     {% csrf_token %}
     {% include "includes/field.html" with field=form.username %}
     {% include "includes/field.html" with field=form.password %}
+    <p class="forgot-link"><a href="{% url 'accounts:password_reset' %}">Forgot password?</a></p>
     <input type="hidden" name="next" value="{{ next }}">
     <button type="submit" class="btn btn-primary btn-block">Log in</button>
   </form>

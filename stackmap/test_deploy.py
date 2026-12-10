@@ -48,3 +48,16 @@ class DeploymentSettingsTests(SimpleTestCase):
             "whitenoise.storage.CompressedManifestStaticFilesStorage",
             result.stdout,
         )
+
+    def test_brevo_key_selects_the_http_email_backend(self):
+        env = {**PRODUCTION, "BREVO_API_KEY": "test-key", "DEFAULT_FROM_EMAIL": "STACKMAP <sender@example.com>"}
+        result = run_with(env, "shell", "-c", (
+            "from django.conf import settings as s; "
+            "print(s.MAILERS['default']['BACKEND'], s.DEFAULT_FROM_EMAIL, s.PASSWORD_RESET_TIMEOUT)"
+        ))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(
+            "stackmap.email_backends.BrevoEmailBackend STACKMAP <sender@example.com> 3600", result.stdout
+        )
+        check = run_with(env, "check", "--deploy", "--fail-level", "WARNING")
+        self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
