@@ -39,3 +39,7 @@ services:
         value: profile-photos
       - key: SUPABASE_PRIVATE_BUCKET
         value: evidence
+      - key: BREVO_API_KEY         # password reset emails go through Brevo's HTTP API
+        sync: false
+      - key: DEFAULT_FROM_EMAIL    # a sender verified in Brevo, e.g. "STACKMAP <you@example.com>"
+        sync: false

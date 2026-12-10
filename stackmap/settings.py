@@ -198,23 +198,34 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 MESSAGE_TAGS = {message_constants.ERROR: "error"}
 
 
-# Email. STACKMAP does not send email yet (notifications are future work). Development prints
-# messages to the console; production uses SMTP configured through EMAIL_* variables.
+# Email, used for password reset links. With BREVO_API_KEY set, mail goes through Brevo's HTTP
+# API (Render's free plan blocks SMTP ports). Otherwise development prints messages to the
+# console and production falls back to SMTP configured through EMAIL_* variables.
+# EMAIL_BACKEND overrides the choice.
+
+BREVO_API_KEY = os.getenv("BREVO_API_KEY", "")
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "STACKMAP <no-reply@stackmap.local>")
+PASSWORD_RESET_TIMEOUT = 60 * 60  # reset links work for one hour
+
+if BREVO_API_KEY:
+    _mail_backend = "stackmap.email_backends.BrevoEmailBackend"
+    _mail_options = {"api_key": BREVO_API_KEY}
+elif DEBUG:
+    _mail_backend, _mail_options = "django.core.mail.backends.console.EmailBackend", {}
+else:
+    _mail_backend = "django.core.mail.backends.smtp.EmailBackend"
+    _mail_options = {
+        "host": os.getenv("EMAIL_HOST", "localhost"),
+        "port": int(os.getenv("EMAIL_PORT", "587")),
+        "username": os.getenv("EMAIL_HOST_USER", ""),
+        "password": os.getenv("EMAIL_HOST_PASSWORD", ""),
+        "use_tls": env_bool("EMAIL_USE_TLS", True),
+    }
 
 MAILERS = {
     "default": {
-        "BACKEND": os.getenv(
-            "EMAIL_BACKEND",
-            "django.core.mail.backends.console.EmailBackend" if DEBUG
-            else "django.core.mail.backends.smtp.EmailBackend",
-        ),
-        "OPTIONS": {} if DEBUG else {
-            "host": os.getenv("EMAIL_HOST", "localhost"),
-            "port": int(os.getenv("EMAIL_PORT", "587")),
-            "username": os.getenv("EMAIL_HOST_USER", ""),
-            "password": os.getenv("EMAIL_HOST_PASSWORD", ""),
-            "use_tls": env_bool("EMAIL_USE_TLS", True),
-        },
+        "BACKEND": os.getenv("EMAIL_BACKEND", _mail_backend),
+        "OPTIONS": _mail_options if "EMAIL_BACKEND" not in os.environ else {},
     },
 }
 

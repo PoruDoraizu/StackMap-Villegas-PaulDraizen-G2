@@ -121,6 +121,7 @@ h3 { font-size: 1.05rem; }
 .auth-card-wide { max-width: 680px; }
 .form-card { max-width: 680px; }
 .auth-switch { text-align: center; margin: 18px 0 0; color: var(--muted); }
+.forgot-link { text-align: right; margin: -6px 0 16px; font-size: 0.9rem; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .field { margin-bottom: 16px; }
 .field label { display: block; font-weight: 600; margin-bottom: 6px; font-size: .9rem; }
